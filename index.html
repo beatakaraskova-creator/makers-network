@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The Makers' Register · Trusted makers across England</title>
 <meta name="description" content="A trusted network of independent makers, growers and craftspeople across England.">
-<meta name="theme-color" content="#1B3328">
+<meta name="theme-color" content="#2A1E16">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Makers' Register">
@@ -15,6 +15,12 @@
 <link rel="preload" href="assets/fonts/cormorant.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="assets/fonts/manrope.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="assets/vendor/leaflet.css">
+<script>
+(function(){try{var T={espresso:1,oxblood:1,olive:1};var q=new URLSearchParams(location.search).get("theme");var t=null;
+if(q&&T[q]){t=q;try{localStorage.setItem("mr-theme",q)}catch(e){}}
+else{try{var s=localStorage.getItem("mr-theme");if(s&&T[s])t=s}catch(e){}}
+if(t&&t!=="espresso")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();
+</script>
 <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
@@ -37,6 +43,17 @@
         <button class="vt-btn" id="btn-map" role="tab" aria-selected="false" data-view="map">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4zM9 4v13M15 6.5v13"/></svg><span>Map</span>
         </button>
+      </div>
+      <div class="theme-wrap">
+        <button class="theme-btn" id="theme-btn" aria-haspopup="true" aria-expanded="false" aria-controls="theme-pop" aria-label="Colour theme" title="Colour theme">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4.1-4-7.4-9-7.4z"/><circle class="swatch-dot" cx="7.5" cy="11" r="1.2"/><circle class="swatch-dot" cx="10" cy="7.3" r="1.2"/><circle class="swatch-dot" cx="14.5" cy="7.3" r="1.2"/></svg>
+        </button>
+        <div class="theme-pop" id="theme-pop" role="radiogroup" aria-label="Colour theme" hidden>
+          <p class="theme-pop-title">Colour theme</p>
+          <button class="theme-opt" role="radio" data-theme-choice="espresso" aria-checked="true"><span class="sw" style="background:#2A1E16"></span><span class="nm">Espresso<small>Warm ivory</small></span><span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>
+          <button class="theme-opt" role="radio" data-theme-choice="oxblood" aria-checked="false"><span class="sw" style="background:#4A1C1F"></span><span class="nm">Oxblood<small>Soft parchment</small></span><span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>
+          <button class="theme-opt" role="radio" data-theme-choice="olive" aria-checked="false"><span class="sw" style="background:#4A4429"></span><span class="nm">Olive bronze<small>Pale linen</small></span><span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>
+        </div>
       </div>
     </nav>
   </div>

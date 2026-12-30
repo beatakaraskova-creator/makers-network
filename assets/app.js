@@ -4,7 +4,7 @@
   const CENTRAL = { lat: 52.56, lng: -1.46, label: "central England" };
   const $ = (s, r = document) => r.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const PIN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.2a8.3 8.3 0 0 0-8.3 8.3c0 6.1 8.3 14 8.3 14s8.3-7.9 8.3-14A8.3 8.3 0 0 0 12 1.2z" fill="#1B3328" stroke="#C9A96E" stroke-width="1"/></svg>';
+  const PIN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.2a8.3 8.3 0 0 0-8.3 8.3c0 6.1 8.3 14 8.3 14s8.3-7.9 8.3-14A8.3 8.3 0 0 0 12 1.2z" fill="currentColor" stroke="#C9A96E" stroke-width="1"/></svg>';
   const I = {
     pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
     arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
@@ -594,6 +594,62 @@
   renderFeed();
   updateFilterUI();
   route();
+
+  // ---------- Colour themes ----------
+  const THEMES = {
+    espresso: { dark: "#2A1E16" },
+    oxblood: { dark: "#4A1C1F" },
+    olive: { dark: "#4A4429" }
+  };
+  function currentTheme() {
+    const t = document.documentElement.getAttribute("data-theme");
+    return t && THEMES[t] ? t : "espresso";
+  }
+  function applyTheme(name, animate) {
+    if (!THEMES[name]) name = "espresso";
+    const root = document.documentElement;
+    if (animate) {
+      root.classList.add("theme-anim");
+      clearTimeout(applyTheme.t);
+      applyTheme.t = setTimeout(() => root.classList.remove("theme-anim"), 700);
+    }
+    if (name === "espresso") root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", name);
+    try { localStorage.setItem("mr-theme", name); } catch (e) {}
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", THEMES[name].dark);
+    document.querySelectorAll(".theme-opt").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.themeChoice === name)));
+  }
+  const themeBtn = $("#theme-btn"), themePop = $("#theme-pop");
+  function closeThemePop(focus) {
+    if (themePop.hidden) return;
+    themePop.hidden = true;
+    themeBtn.setAttribute("aria-expanded", "false");
+    if (focus) themeBtn.focus();
+  }
+  themeBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = themePop.hidden;
+    if (open) closeMenu();
+    themePop.hidden = !open;
+    themeBtn.setAttribute("aria-expanded", String(open));
+    if (open) { const c = themePop.querySelector('[aria-checked="true"]') || themePop.querySelector(".theme-opt"); c.focus(); }
+  });
+  themePop.addEventListener("click", (e) => {
+    const b = e.target.closest(".theme-opt");
+    if (!b) return;
+    applyTheme(b.dataset.themeChoice, true);
+  });
+  themePop.addEventListener("keydown", (e) => {
+    const opts = [...themePop.querySelectorAll(".theme-opt")];
+    const i = opts.indexOf(document.activeElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); opts[(i + 1) % opts.length].focus(); }
+    else if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); opts[(i - 1 + opts.length) % opts.length].focus(); }
+  });
+  document.addEventListener("click", (e) => { if (!e.target.closest(".theme-wrap")) closeThemePop(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeThemePop(true); });
+  $("#cat-btn").addEventListener("click", () => closeThemePop(false));
+  applyTheme(currentTheme(), false);
 
   // ---------- PWA ----------
   if ("serviceWorker" in navigator) {
