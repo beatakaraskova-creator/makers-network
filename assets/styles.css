@@ -746,3 +746,18 @@ body:has(.cat-menu.is-sheet:not([hidden])) .scrim.is-portal{background:rgba(var(
 @media (pointer:coarse){
   .leaflet-control-attribution a{padding-left:12px;padding-right:12px;margin-left:-12px;margin-right:-12px}
 }
+
+/* Narrow phones: keep the brand clear of the larger touch controls */
+@media (max-width:385px) and (pointer:coarse){
+  .brand{gap:5px}
+  .brand-name{font-size:14px;white-space:nowrap}
+  .top-actions{gap:4px}
+  .vt-btn{padding-left:4px;padding-right:4px}
+}
+@media (max-width:335px) and (pointer:coarse){
+  .brand-name{font-size:12.5px}
+}
+@media (pointer:coarse){
+  .leaflet-control-attribution a{position:relative;text-align:center}
+  .leaflet-control-attribution a::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
+}
