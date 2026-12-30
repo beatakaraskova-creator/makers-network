@@ -522,15 +522,15 @@ body.lb-open{overflow:hidden}
 
 /* transparent header over hero */
 .topbar{transition:background .35s var(--ease),border-color .35s var(--ease),box-shadow .35s var(--ease)}
-body.over-hero .topbar{background:linear-gradient(180deg,rgba(var(--deeper),.55),rgba(var(--deeper),0));backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom-color:transparent}
-body.over-hero .brand-name{color:#FBF6EC}
-body.over-hero .brand-sub{color:rgba(251,246,236,.75)}
-body.over-hero .view-toggle{background:rgba(253,251,246,.14);box-shadow:inset 0 0 0 1px rgba(228,211,176,.35)}
-body.over-hero .vt-btn{color:rgba(251,246,236,.9)}
-body.over-hero .vt-btn.is-active{background:rgba(253,251,246,.94);color:var(--green)}
-body.over-hero .theme-btn{background:rgba(253,251,246,.14);color:#FBF6EC;box-shadow:inset 0 0 0 1px rgba(228,211,176,.4)}
-body.over-hero .filterbar .cat-btn{background:rgba(253,251,246,.14);color:#FBF6EC;box-shadow:inset 0 0 0 1px rgba(228,211,176,.35)}
-body.over-hero .filterbar{display:none}
+html.over-hero .topbar{background:linear-gradient(180deg,rgba(var(--deeper),.55),rgba(var(--deeper),0));backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom-color:transparent}
+html.over-hero .brand-name{color:#FBF6EC}
+html.over-hero .brand-sub{color:rgba(251,246,236,.75)}
+html.over-hero .view-toggle{background:rgba(253,251,246,.14);box-shadow:inset 0 0 0 1px rgba(228,211,176,.35)}
+html.over-hero .vt-btn{color:rgba(251,246,236,.9)}
+html.over-hero .vt-btn.is-active{background:rgba(253,251,246,.94);color:var(--green)}
+html.over-hero .theme-btn{background:rgba(253,251,246,.14);color:#FBF6EC;box-shadow:inset 0 0 0 1px rgba(228,211,176,.4)}
+html.over-hero .filterbar .cat-btn{background:rgba(253,251,246,.14);color:#FBF6EC;box-shadow:inset 0 0 0 1px rgba(228,211,176,.35)}
+html.over-hero .filterbar{display:none}
 
 /* sections */
 .discover{max-width:1180px;margin:0 auto;padding:56px 22px 10px;scroll-margin-top:90px}
@@ -588,4 +588,35 @@ body.over-hero .filterbar{display:none}
   .hero-slide{transition:none}
   .reveal{opacity:1;transform:none}
   .hero-scroll span{animation:none}
+}
+
+/* ---------- Header overlay fix (v7) ---------- */
+.topbar{position:fixed;left:0;right:0;top:0;transition:background-color .25s ease,border-color .25s ease,box-shadow .25s ease}
+.topbar::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(100% + 44px);pointer-events:none;z-index:-1;
+  background:linear-gradient(180deg,rgba(var(--deeper),.78) 0%,rgba(var(--deeper),.66) 45%,rgba(var(--deeper),.38) 75%,rgba(var(--deeper),0) 100%);
+  opacity:0;transition:opacity .25s ease}
+main{padding-top:var(--header-h,72px)}
+#view-list .hero{margin-top:calc(-1 * var(--header-h,72px))}
+html.over-hero .topbar{background-color:transparent;background-image:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom-color:transparent;box-shadow:none}
+html.over-hero .topbar::before{opacity:1}
+html.over-hero .brand-name{color:#FBF6EC;text-shadow:0 1px 10px rgba(0,0,0,.35)}
+html.over-hero .brand-sub{color:rgba(251,246,236,.92);text-shadow:0 1px 8px rgba(0,0,0,.35)}
+html.over-hero .view-toggle{background:rgba(18,12,8,.42);box-shadow:inset 0 0 0 1px rgba(228,211,176,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+html.over-hero .vt-btn{color:#FBF6EC}
+html.over-hero .vt-btn.is-active{background:#FBF6EC;color:var(--green);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+html.over-hero .theme-btn{background:rgba(18,12,8,.42);color:#FBF6EC;box-shadow:inset 0 0 0 1px rgba(228,211,176,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+html.over-hero .filterbar .cat-btn{background:rgba(18,12,8,.42);color:#FBF6EC;box-shadow:inset 0 0 0 1px rgba(228,211,176,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+html.over-hero .filterbar{display:block;visibility:visible}
+.topbar:not(.is-over){box-shadow:0 1px 0 var(--line),0 8px 20px -18px rgba(var(--deep),.5)}
+.brand-name,.brand-sub,.vt-btn,.theme-btn,.cat-btn,.view-toggle{transition:color .25s ease,background-color .25s ease,box-shadow .25s ease}
+
+/* List/Map labels always visible, stacked under icons on narrow screens */
+@media (max-width:480px){
+  .vt-btn{flex-direction:column;gap:2px;padding:5px 9px 4px;font-size:9px;letter-spacing:.12em;text-transform:uppercase;line-height:1}
+  .vt-btn span{display:block!important;font-size:8.5px}
+  .vt-btn svg{width:16px;height:16px}
+}
+@media (max-width:340px){
+  .vt-btn{padding:5px 7px 4px}
+  .brand-name{font-size:14px}
 }

@@ -589,7 +589,6 @@
     lastRoute = wantMap ? "map" : "list";
   }
   feed.addEventListener("click", () => { state.scrollY = window.scrollY; });
-  $("#btn-list").addEventListener("click", () => { if (location.hash !== "#/" ) location.hash = "#/"; else route(); });
   $("#btn-map").addEventListener("click", () => { if (location.hash !== "#/map") location.hash = "#/map"; else route(); });
   window.addEventListener("hashchange", route);
   // remember where a profile was opened from
@@ -689,16 +688,46 @@
   }));
 
   // Transparent header while the hero is behind it
+  // Header state: transparent dark scrim while the hero is behind it, solid otherwise.
+  const topbarEl = $("#topbar");
+  function setHeaderH() {
+    document.documentElement.style.setProperty("--header-h", topbarEl.offsetHeight + "px");
+  }
+  function setOverHero(over) {
+    document.documentElement.classList.toggle("over-hero", over);
+    topbarEl.classList.toggle("is-over", over);
+  }
   function updateHeader() {
     const onList = !$("#view-list").hidden;
-    const over = onList && window.scrollY < heroEl.offsetHeight - $("#topbar").offsetHeight - 10;
-    document.body.classList.toggle("over-hero", over);
+    const hb = heroEl.getBoundingClientRect().bottom;
+    setOverHero(onList && hb > topbarEl.offsetHeight + 4);
+  }
+  let heroIO = null;
+  function observeHero() {
+    if (!("IntersectionObserver" in window)) { window.addEventListener("scroll", updateHeader, { passive: true }); updateHeader(); return; }
+    if (heroIO) heroIO.disconnect();
+    heroIO = new IntersectionObserver(() => updateHeader(), { rootMargin: "-" + (topbarEl.offsetHeight + 4) + "px 0px 0px 0px", threshold: [0, 0.01] });
+    heroIO.observe(heroEl);
+    updateHeader();
   }
   window.addEventListener("scroll", updateHeader, { passive: true });
-  window.addEventListener("resize", updateHeader);
-  window.addEventListener("hashchange", () => setTimeout(updateHeader, 0));
-  $("#btn-list").addEventListener("click", () => setTimeout(updateHeader, 0));
-  $("#btn-map").addEventListener("click", () => setTimeout(updateHeader, 0));
+  window.addEventListener("resize", () => { setHeaderH(); observeHero(); });
+  window.addEventListener("hashchange", () => setTimeout(() => { setHeaderH(); updateHeader(); }, 0));
+  if ("ResizeObserver" in window) new ResizeObserver(() => setHeaderH()).observe(topbarEl);
+  setHeaderH();
+
+  function scrollToFeedTop() {
+    const el = $("#feed-anchor");
+    const top = el.getBoundingClientRect().top + window.scrollY - topbarEl.offsetHeight - 8;
+    window.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? "auto" : "smooth" });
+  }
+  let pendingFeedScroll = false;
+  $("#btn-list").addEventListener("click", () => {
+    if (!$("#view-list").hidden) { scrollToFeedTop(); return; }
+    pendingFeedScroll = true;
+    if (location.hash !== "#/") location.hash = "#/"; else route();
+    setTimeout(() => { if (pendingFeedScroll) { pendingFeedScroll = false; scrollToFeedTop(); } }, 60);
+  });
 
   // Scroll reveal
   const revealIO = "IntersectionObserver" in window && !reduceMotion ? new IntersectionObserver((entries) => {
@@ -711,7 +740,7 @@
   renderFeed();
   updateFilterUI();
   route();
-  updateHeader();
+  observeHero();
   watchReveals();
 
   // ---------- Colour themes ----------
