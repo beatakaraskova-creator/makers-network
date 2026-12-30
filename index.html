@@ -61,24 +61,6 @@ if(t&&t!=="espresso")document.documentElement.setAttribute("data-theme",t);}catc
       </div>
     </nav>
   </div>
-  <div class="filterbar" id="filterbar">
-    <div class="filterbar-inner">
-      <div class="cat-wrap">
-        <button class="cat-btn" id="cat-btn" aria-haspopup="true" aria-expanded="false" aria-controls="cat-menu">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
-          <span class="cat-btn-label" id="cat-btn-label">All makers</span>
-          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-        </button>
-        <div class="cat-menu" id="cat-menu" hidden></div>
-      </div>
-      <div class="active-filter" id="active-filter" hidden>
-        <span id="active-filter-text"></span>
-        <button class="clear-filter" id="clear-filter" aria-label="Clear category filter">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-        </button>
-      </div>
-    </div>
-  </div>
 </header>
 
 <main id="main">
@@ -144,6 +126,24 @@ if(t&&t!=="espresso")document.documentElement.setAttribute("data-theme",t);}catc
       </div>
     </section>
 
+  <div class="filterbar" id="filterbar">
+    <div class="filterbar-inner">
+      <div class="cat-wrap">
+        <button class="cat-btn" id="cat-btn" aria-haspopup="true" aria-expanded="false" aria-controls="cat-menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
+          <span class="cat-btn-label" id="cat-btn-label">All makers</span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="cat-menu" id="cat-menu" hidden></div>
+      </div>
+      <div class="active-filter" id="active-filter" hidden>
+        <span id="active-filter-text"></span>
+        <button class="clear-filter" id="clear-filter" aria-label="Clear category filter">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
     <div class="feed-head" id="feed-anchor">
       <h2 class="feed-title" id="feed-title">All makers</h2>
       <span class="feed-count" id="feed-count"></span>

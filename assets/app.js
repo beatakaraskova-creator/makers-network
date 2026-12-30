@@ -49,6 +49,8 @@
 
   // ---------- Category menu ----------
   const catBtn = $("#cat-btn"), catMenu = $("#cat-menu"), scrim = $("#scrim");
+  // Keep the scrim inside <main> so the sticky filter bar and its dropdown sit above it.
+  $("#main").appendChild(scrim);
   function buildMenu() {
     const count = (sub) => MAKERS.filter((m) => m.sub === sub).length;
     let h = `<button class="cat-all ${!state.sub ? "is-active" : ""}" data-sub="">All makers<span class="cg-count">${MAKERS.length}</span></button>`;
@@ -554,6 +556,9 @@
   function show(view) {
     Object.entries(views).forEach(([k, el]) => { el.hidden = k !== view; });
     $("#filterbar").hidden = view === "profile";
+    const fb = $("#filterbar");
+    if (view === "map") { const mp = $(".map-panel"); if (fb.parentElement !== mp) mp.insertBefore(fb, mp.firstChild); }
+    else { const fa = $("#feed-anchor"); if (fb.nextElementSibling !== fa) fa.parentElement.insertBefore(fb, fa); }
     setToggle(view === "profile" ? profileFrom : view);
   }
   let lastRoute = null;
