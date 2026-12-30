@@ -1,0 +1,351 @@
+(() => {
+  "use strict";
+  const MAKERS = window.MAKERS, CATS = window.CATEGORIES;
+  const CENTRAL = { lat: 52.56, lng: -1.46, label: "central England" };
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const PIN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.2a8.3 8.3 0 0 0-8.3 8.3c0 6.1 8.3 14 8.3 14s8.3-7.9 8.3-14A8.3 8.3 0 0 0 12 1.2z" fill="#1B3328" stroke="#C9A96E" stroke-width="1"/></svg>';
+  const I = {
+    pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
+    arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
+    car: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16V11l2-5h10l2 5v5M3.5 16h17v3h-17zM7 19v1.5M17 19v1.5"/><circle cx="7.5" cy="13.5" r=".6"/><circle cx="16.5" cy="13.5" r=".6"/></svg>',
+    nav: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-8-8 18-2-8-8-2z"/></svg>',
+    chev: '<svg class="cg-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
+  };
+
+  const state = {
+    view: "list",
+    sub: null,          // selected subcategory
+    radius: "all",
+    origin: { ...CENTRAL, isUser: false },
+    locAsked: false,
+    scrollY: 0
+  };
+
+  // ---------- helpers ----------
+  function haversineMiles(a, b) {
+    const R = 3958.7613, toRad = (d) => (d * Math.PI) / 180;
+    const dLat = toRad(b.lat - a.lat), dLng = toRad(b.lng - a.lng);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  const img = (m, i, sm) => `assets/img/${m.slug}-${i}${sm ? "-sm" : ""}.webp`;
+  const srcset = (m, i) => `${img(m, i, true)} 640w, ${img(m, i)} 1200w`;
+  const bySlug = (s) => MAKERS.find((m) => m.slug === s);
+  const catOf = (sub) => CATS.find((c) => c.subs.includes(sub));
+  const directionsUrl = (m) => `https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}`;
+  const mapsUrl = (m) => `https://www.google.com/maps/search/?api=1&query=${m.lat},${m.lng}`;
+
+  function filtered({ withRadius = false } = {}) {
+    let list = MAKERS.filter((m) => !state.sub || m.sub === state.sub);
+    if (withRadius && state.radius !== "all") {
+      const r = Number(state.radius);
+      list = list.filter((m) => haversineMiles(state.origin, m) <= r);
+    }
+    return list;
+  }
+
+  // ---------- Category menu ----------
+  const catBtn = $("#cat-btn"), catMenu = $("#cat-menu"), scrim = $("#scrim");
+  function buildMenu() {
+    const count = (sub) => MAKERS.filter((m) => m.sub === sub).length;
+    let h = `<button class="cat-all ${!state.sub ? "is-active" : ""}" data-sub="">All makers<span class="cg-count">${MAKERS.length}</span></button>`;
+    CATS.forEach((c) => {
+      const total = c.subs.reduce((a, s) => a + count(s), 0);
+      const open = state.sub ? c.subs.includes(state.sub) : false;
+      h += `<div class="cat-group ${open ? "is-open" : ""}" data-cat="${esc(c.name)}">
+        <button class="cat-group-btn" aria-expanded="${open}"><span class="cg-name">${esc(c.name)}</span><span class="cg-meta"><span class="cg-count">${total} makers</span>${I.chev}</span></button>
+        <div class="cat-subs"><div class="cat-subs-inner">
+          ${c.subs.map((s) => `<button class="cat-sub ${state.sub === s ? "is-active" : ""}" data-sub="${esc(s)}"><span>${esc(s)}</span><span class="n">${count(s)}</span></button>`).join("")}
+        </div></div></div>`;
+    });
+    catMenu.innerHTML = h;
+  }
+  function openMenu() {
+    buildMenu();
+    catMenu.hidden = false; scrim.hidden = false;
+    catBtn.setAttribute("aria-expanded", "true");
+  }
+  function closeMenu() {
+    catMenu.hidden = true; scrim.hidden = true;
+    catBtn.setAttribute("aria-expanded", "false");
+  }
+  catBtn.addEventListener("click", () => (catMenu.hidden ? openMenu() : closeMenu()));
+  scrim.addEventListener("click", closeMenu);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+  catMenu.addEventListener("click", (e) => {
+    const g = e.target.closest(".cat-group-btn");
+    if (g) {
+      const grp = g.parentElement;
+      const wasOpen = grp.classList.contains("is-open");
+      catMenu.querySelectorAll(".cat-group").forEach((x) => { x.classList.remove("is-open"); x.querySelector(".cat-group-btn").setAttribute("aria-expanded", "false"); });
+      if (!wasOpen) { grp.classList.add("is-open"); g.setAttribute("aria-expanded", "true"); }
+      return;
+    }
+    const s = e.target.closest("[data-sub]");
+    if (s) {
+      state.sub = s.dataset.sub || null;
+      closeMenu();
+      updateFilterUI();
+      renderFeed();
+      if (mapReady) refreshMap(true);
+    }
+  });
+  $("#clear-filter").addEventListener("click", () => { state.sub = null; updateFilterUI(); renderFeed(); if (mapReady) refreshMap(true); });
+
+  function updateFilterUI() {
+    const af = $("#active-filter");
+    if (state.sub) {
+      af.hidden = false;
+      $("#active-filter-text").textContent = state.sub;
+      $("#cat-btn-label").textContent = catOf(state.sub).name;
+    } else {
+      af.hidden = true;
+      $("#cat-btn-label").textContent = "All makers";
+    }
+  }
+
+  // ---------- Feed ----------
+  const feed = $("#feed");
+  function cardHTML(m, i) {
+    return `<a class="card" href="#/maker/${m.slug}" style="animation-delay:${Math.min(i, 8) * 45}ms">
+      <div class="card-media">
+        <img src="${img(m, 1, true)}" srcset="${srcset(m, 1)}" sizes="(min-width:1080px) 370px, (min-width:760px) 50vw, 100vw" alt="${esc(m.name)}, ${esc(m.sub)}" ${i < 2 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">
+        <span class="card-index">Nº ${String(MAKERS.indexOf(m) + 1).padStart(2, "0")}</span>
+        <span class="tag card-tag">${esc(m.sub)}</span>
+      </div>
+      <div class="card-body">
+        <h3 class="card-title">${esc(m.name)}</h3>
+        <p class="card-town">${I.pin}<span>${esc(m.town)}, ${esc(m.county)}</span></p>
+        <p class="card-hook">${esc(m.hook)}</p>
+        <div class="card-foot"><span class="card-est">Est. ${m.est}</span><span class="card-more">View profile ${I.arrow}</span></div>
+      </div></a>`;
+  }
+  function renderFeed() {
+    const list = filtered();
+    $("#feed-title").textContent = state.sub || "All makers";
+    $("#feed-count").textContent = `${list.length} ${list.length === 1 ? "maker" : "makers"}`;
+    feed.innerHTML = list.length ? list.map(cardHTML).join("") : '<p class="empty">No makers here yet.</p>';
+  }
+
+  // ---------- Map ----------
+  let map, mapReady = false, markers = [], userMarker = null, ring = null, activePin = null;
+  function pinIcon(m, active) {
+    return L.divIcon({ className: "", html: `<div class="pin ${active ? "is-active" : ""}">${PIN_SVG}<span class="pin-dot"></span><span class="pin-label">${esc(m.name)}</span></div>`, iconSize: [0, 0] });
+  }
+  function popupHTML(m) {
+    const d = haversineMiles(state.origin, m);
+    return `<a class="pop-card" href="#/maker/${m.slug}">
+      <div class="pop-img"><img src="${img(m, 1, true)}" alt="${esc(m.name)}"></div>
+      <div class="pop-body">
+        <span class="tag">${esc(m.sub)}</span>
+        <h3 class="pop-name">${esc(m.name)}</h3>
+        <p class="pop-town">${esc(m.town)}, ${esc(m.county)} · ${Math.round(d)} mi</p>
+        <p class="pop-hook">${esc(m.hook)}</p>
+        <div class="pop-cta"><span>View profile</span><span class="pop-arrow">${I.arrow}</span></div>
+      </div></a>`;
+  }
+  function initMap() {
+    if (mapReady) return;
+    map = L.map("map", { zoomControl: true, scrollWheelZoom: true, attributionControl: true }).setView([CENTRAL.lat, CENTRAL.lng], 6);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 16,
+      attribution: 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, pane: "overlayPane" }).addTo(map);
+    map.on("popupclose", () => { if (activePin) { activePin.el && activePin.el.classList.remove("is-active"); activePin = null; } });
+    mapReady = true;
+  }
+  function refreshMap(fit = true) {
+    if (!mapReady) return;
+    markers.forEach((x) => map.removeLayer(x.marker));
+    markers = [];
+    const list = filtered({ withRadius: true });
+    list.forEach((m) => {
+      const marker = L.marker([m.lat, m.lng], { icon: pinIcon(m), title: m.name, riseOnHover: true }).addTo(map);
+      marker.bindPopup(popupHTML(m), { className: "maker-pop", closeButton: true, offset: [0, -36], maxWidth: 280, autoPanPadding: [20, 60] });
+      marker.on("click", () => {
+        markers.forEach((x) => { const el = x.marker.getElement(); el && el.querySelector(".pin") && el.querySelector(".pin").classList.remove("is-active"); });
+        const el = marker.getElement() && marker.getElement().querySelector(".pin");
+        if (el) el.classList.add("is-active");
+        activePin = { el };
+      });
+      markers.push({ marker, m });
+    });
+    if (userMarker) map.removeLayer(userMarker);
+    if (ring) map.removeLayer(ring);
+    userMarker = null; ring = null;
+    if (state.origin.isUser) {
+      userMarker = L.marker([state.origin.lat, state.origin.lng], { icon: L.divIcon({ className: "", html: '<div class="user-pin"></div>', iconSize: [0, 0] }), interactive: false, zIndexOffset: -100 }).addTo(map);
+    }
+    if (state.radius !== "all") {
+      ring = L.circle([state.origin.lat, state.origin.lng], { radius: Number(state.radius) * 1609.344, className: "radius-ring", interactive: false }).addTo(map);
+    }
+    $("#map-count").textContent = `${list.length} ${list.length === 1 ? "maker" : "makers"}`;
+    if (fit) {
+      if (state.radius !== "all" && ring) {
+        map.fitBounds(ring.getBounds(), { padding: [24, 24] });
+      } else if (list.length) {
+        const b = L.latLngBounds(list.map((m) => [m.lat, m.lng]));
+        if (state.origin.isUser) b.extend([state.origin.lat, state.origin.lng]);
+        map.fitBounds(b, { padding: [50, 50], maxZoom: 9 });
+      } else {
+        map.setView([state.origin.lat, state.origin.lng], 7);
+      }
+    }
+  }
+  function updateLocStatus() {
+    const t = $("#map-status-text"), dot = $("#loc-dot");
+    if (state.origin.isUser) { t.textContent = "Centred on your location"; dot.classList.add("is-user"); $("#loc-btn").hidden = true; }
+    else { t.textContent = "Centred on central England"; dot.classList.remove("is-user"); }
+  }
+  function locate(force = false) {
+    if (!navigator.geolocation || (state.locAsked && !force)) { updateLocStatus(); return; }
+    state.locAsked = true;
+    $("#map-status-text").textContent = "Finding your location…";
+    navigator.geolocation.getCurrentPosition((pos) => {
+      state.origin = { lat: pos.coords.latitude, lng: pos.coords.longitude, isUser: true };
+      updateLocStatus(); refreshMap(true);
+      if (!$("#view-profile").hidden) renderProfileDistance();
+    }, () => { updateLocStatus(); }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
+  }
+  $("#loc-btn").addEventListener("click", () => { state.locAsked = false; locate(true); });
+  document.querySelectorAll(".r-btn").forEach((b) => b.addEventListener("click", () => {
+    state.radius = b.dataset.radius;
+    document.querySelectorAll(".r-btn").forEach((x) => { const on = x === b; x.classList.toggle("is-active", on); x.setAttribute("aria-checked", String(on)); });
+    refreshMap(true);
+  }));
+
+  // ---------- Profile ----------
+  const profileEl = $("#view-profile");
+  let currentProfile = null;
+  function renderProfile(m) {
+    currentProfile = m;
+    const n = m.photoCount || 4;
+    const slides = Array.from({ length: n }, (_, k) => `<figure class="g-slide"><img src="${img(m, k + 1)}" srcset="${srcset(m, k + 1)}" sizes="(min-width:760px) 62vw, 92vw" alt="${esc(m.name)} — photograph ${k + 1} of ${n}" ${k ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async"></figure>`).join("");
+    const years = new Date().getFullYear() - m.est;
+    const related = MAKERS.filter((x) => x.slug !== m.slug && (x.sub === m.sub || x.cat === m.cat)).sort((a, b) => (b.sub === m.sub) - (a.sub === m.sub)).slice(0, 4);
+    profileEl.innerHTML = `<article class="profile">
+      <div class="profile-top"><button class="back" id="back-btn">${I.back}<span>Back to the Register</span></button></div>
+      <div class="gallery">
+        <div class="gallery-track" id="g-track">${slides}</div>
+        <span class="g-count" id="g-count">1 / ${n}</span>
+        <div class="g-dots" id="g-dots">${Array.from({ length: n }, (_, k) => `<i class="${k ? "" : "on"}"></i>`).join("")}</div>
+      </div>
+      <div class="p-body">
+        <div class="p-tags"><span class="tag">${esc(m.cat)}</span><span class="tag">${esc(m.sub)}</span></div>
+        <h1 class="p-name">${esc(m.name)}</h1>
+        <p class="p-place">${I.pin}<span>${esc(m.town)}, ${esc(m.county)}</span></p>
+        <p class="p-hook">${esc(m.hook)}</p>
+        <dl class="facts">
+          <div class="fact"><dt>Established</dt><dd>${m.est}</dd></div>
+          <div class="fact"><dt>Years of craft</dt><dd>${years}</dd></div>
+          <div class="fact"><dt>County</dt><dd style="font-size:${m.county.length > 12 ? "18px" : "22px"}">${esc(m.county)}</dd></div>
+        </dl>
+        <h2 class="section-label">The story</h2>
+        <p class="story">${esc(m.story)}</p>
+        <h2 class="section-label">What they offer</h2>
+        <ul class="sells">${m.sells.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>
+        <div class="visit">
+          <h2 class="section-label">Find them</h2>
+          <p class="visit-address"><a href="${mapsUrl(m)}" target="_blank" rel="noopener" style="text-decoration:none">${esc(m.address)}</a></p>
+          <p class="visit-dist" id="visit-dist"></p>
+          <div class="visit-actions">
+            <a class="btn btn-gold" href="${directionsUrl(m)}" target="_blank" rel="noopener">${I.car}Drive there</a>
+            <a class="btn btn-ghost" href="${directionsUrl(m)}" target="_blank" rel="noopener">${I.nav}Get directions</a>
+          </div>
+          <p class="visit-coords">${m.lat.toFixed(4)}° N · ${Math.abs(m.lng).toFixed(4)}° ${m.lng < 0 ? "W" : "E"}</p>
+        </div>
+      </div>
+      ${related.length ? `<div class="more"><h2 class="section-label">More from the Register</h2><div class="more-row">
+        ${related.map((r) => `<a class="more-card" href="#/maker/${r.slug}"><div class="m-img"><img src="${img(r, 1, true)}" alt="${esc(r.name)}" loading="lazy"></div><div class="m-body"><span class="tag">${esc(r.sub)}</span><h3>${esc(r.name)}</h3><p>${esc(r.town)}, ${esc(r.county)}</p></div></a>`).join("")}
+      </div></div>` : ""}
+    </article>`;
+    renderProfileDistance();
+    const track = $("#g-track");
+    track.addEventListener("scroll", () => {
+      const i = Math.round(track.scrollLeft / (track.firstElementChild.getBoundingClientRect().width + 10));
+      $("#g-count").textContent = `${Math.min(i + 1, n)} / ${n}`;
+      [...$("#g-dots").children].forEach((d, k) => d.classList.toggle("on", k === i));
+    }, { passive: true });
+    $("#back-btn").addEventListener("click", () => {
+      if (history.state && history.state.fromApp) history.back();
+      else location.hash = state.view === "map" ? "#/map" : "#/";
+    });
+    document.title = `${m.name} · The Makers' Register`;
+  }
+  function renderProfileDistance() {
+    const el = $("#visit-dist");
+    if (!el || !currentProfile) return;
+    const d = Math.round(haversineMiles(state.origin, currentProfile));
+    el.textContent = `About ${d} miles from ${state.origin.isUser ? "your location" : "central England"}`;
+  }
+
+  // ---------- Routing ----------
+  const views = { list: $("#view-list"), map: $("#view-map"), profile: profileEl };
+  function setToggle(view) {
+    const isMap = view === "map";
+    $("#btn-list").classList.toggle("is-active", !isMap);
+    $("#btn-map").classList.toggle("is-active", isMap);
+    $("#btn-list").setAttribute("aria-selected", String(!isMap));
+    $("#btn-map").setAttribute("aria-selected", String(isMap));
+  }
+  function show(view) {
+    Object.entries(views).forEach(([k, el]) => { el.hidden = k !== view; });
+    $("#filterbar").hidden = view === "profile";
+    setToggle(view === "profile" ? state.view : view);
+  }
+  let lastRoute = null;
+  function route() {
+    closeMenu();
+    const h = location.hash || "#/";
+    const m = h.match(/^#\/maker\/([\w-]+)/);
+    if (m && bySlug(m[1])) {
+      show("profile");
+      renderProfile(bySlug(m[1]));
+      window.scrollTo(0, 0);
+      lastRoute = "profile";
+      return;
+    }
+    const wantMap = /^#\/map/.test(h);
+    show(wantMap ? "map" : "list");
+    document.title = "The Makers' Register · Trusted makers across England";
+    if (wantMap) {
+      state.view = "map";
+      initMap();
+      setTimeout(() => { map.invalidateSize(); refreshMap(true); }, 30);
+      if (!state.locAsked) locate();
+    } else {
+      state.view = "list";
+      if (lastRoute === "profile") window.scrollTo(0, state.scrollY);
+    }
+    if (lastRoute !== "profile" && !wantMap) window.scrollTo(0, 0);
+    lastRoute = wantMap ? "map" : "list";
+  }
+  feed.addEventListener("click", () => { state.scrollY = window.scrollY; });
+  $("#btn-list").addEventListener("click", () => { if (location.hash !== "#/" ) location.hash = "#/"; else route(); });
+  $("#btn-map").addEventListener("click", () => { if (location.hash !== "#/map") location.hash = "#/map"; else route(); });
+  window.addEventListener("hashchange", route);
+  // remember where a profile was opened from
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest('a[href^="#/maker/"]');
+    if (a && !location.hash.startsWith("#/maker/")) { state.scrollY = window.scrollY; history.replaceState({ fromApp: false }, ""); }
+  }, true);
+
+  renderFeed();
+  updateFilterUI();
+  route();
+
+  // ---------- PWA ----------
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  }
+  let deferredPrompt = null;
+  const installBtn = $("#install-btn"), installHint = $("#install-hint");
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredPrompt = e; if (!standalone) installBtn.hidden = false; });
+  installBtn.addEventListener("click", async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; installBtn.hidden = true; });
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (isIOS && !standalone) installHint.hidden = false;
+})();

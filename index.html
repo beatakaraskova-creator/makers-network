@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Makers' Register · Trusted makers across England</title>
+<meta name="description" content="A trusted network of independent makers, growers and craftspeople across England.">
+<meta name="theme-color" content="#1B3328">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Makers' Register">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/cormorant.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="assets/fonts/manrope.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="assets/vendor/leaflet.css">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="topbar" id="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#/" aria-label="The Makers' Register, home">
+      <span class="monogram" aria-hidden="true">MR</span>
+      <span class="brand-text">
+        <span class="brand-name">The Makers' Register</span>
+        <span class="brand-sub">Trusted makers · England</span>
+      </span>
+    </a>
+    <nav class="top-actions" aria-label="Views">
+      <div class="view-toggle" role="tablist" aria-label="List or map view">
+        <button class="vt-btn is-active" id="btn-list" role="tab" aria-selected="true" data-view="list">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>List</span>
+        </button>
+        <button class="vt-btn" id="btn-map" role="tab" aria-selected="false" data-view="map">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4zM9 4v13M15 6.5v13"/></svg><span>Map</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+  <div class="filterbar" id="filterbar">
+    <div class="filterbar-inner">
+      <div class="cat-wrap">
+        <button class="cat-btn" id="cat-btn" aria-haspopup="true" aria-expanded="false" aria-controls="cat-menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
+          <span class="cat-btn-label" id="cat-btn-label">All makers</span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="cat-menu" id="cat-menu" hidden></div>
+      </div>
+      <div class="active-filter" id="active-filter" hidden>
+        <span id="active-filter-text"></span>
+        <button class="clear-filter" id="clear-filter" aria-label="Clear category filter">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <!-- LIST VIEW -->
+  <section class="view" id="view-list" aria-label="Maker list">
+    <div class="intro">
+      <p class="eyebrow">The Register · England</p>
+      <h1 class="intro-title">Makers worth<br><em>the journey.</em></h1>
+      <p class="intro-text">Independent growers, craftspeople and trades, chosen for the quality of their work and the care behind it.</p>
+      <div class="intro-rule" aria-hidden="true"><span></span><i></i><span></span></div>
+    </div>
+    <div class="feed-head">
+      <h2 class="feed-title" id="feed-title">All makers</h2>
+      <span class="feed-count" id="feed-count"></span>
+    </div>
+    <div class="feed" id="feed"></div>
+    <footer class="site-foot">
+      <div class="intro-rule" aria-hidden="true"><span></span><i></i><span></span></div>
+      <p class="foot-brand">The Makers' Register</p>
+      <p class="foot-note">Photographs courtesy of Unsplash contributors.</p>
+      <button class="install-btn" id="install-btn" hidden>Add to home screen</button>
+      <p class="install-hint" id="install-hint" hidden>To keep the Register on your home screen, tap Share and choose “Add to Home Screen”.</p>
+    </footer>
+  </section>
+
+  <!-- MAP VIEW -->
+  <section class="view" id="view-map" aria-label="Map of makers" hidden>
+    <div class="map-panel">
+      <div class="map-panel-row">
+        <div class="radius" role="radiogroup" aria-label="Search radius">
+          <span class="radius-label">Within</span>
+          <button class="r-btn" data-radius="100" role="radio" aria-checked="false">100 mi</button>
+          <button class="r-btn" data-radius="250" role="radio" aria-checked="false">250 mi</button>
+          <button class="r-btn" data-radius="550" role="radio" aria-checked="false">550 mi</button>
+          <button class="r-btn is-active" data-radius="all" role="radio" aria-checked="true">All of England</button>
+        </div>
+      </div>
+      <div class="map-status">
+        <span class="loc-dot" id="loc-dot" aria-hidden="true"></span>
+        <span id="map-status-text">Centred on central England</span>
+        <button class="loc-btn" id="loc-btn">Use my location</button>
+      </div>
+    </div>
+    <div class="map-wrap">
+      <div id="map" role="application" aria-label="Map"></div>
+      <div class="map-count" id="map-count"></div>
+    </div>
+  </section>
+
+  <!-- PROFILE -->
+  <section class="view" id="view-profile" aria-label="Maker profile" hidden></section>
+</main>
+
+<div class="scrim" id="scrim" hidden></div>
+
+<script src="assets/vendor/leaflet.js" defer></script>
+<script src="assets/data.js" defer></script>
+<script src="assets/app.js" defer></script>
+</body>
+</html>
