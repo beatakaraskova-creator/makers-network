@@ -263,6 +263,8 @@
     }).addTo(map);
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, pane: "overlayPane" }).addTo(map);
     map.on("popupclose", () => { if (activePin) { activePin.el && activePin.el.classList.remove("is-active"); activePin = null; } });
+    map.on("zoomend moveend", () => updateClusters());
+    map.on("zoomstart", () => clearClusters());
     mapReady = true;
   }
   function refreshMap(fit = true) {
@@ -291,6 +293,7 @@
       ring = L.circle([state.origin.lat, state.origin.lng], { radius: Number(state.radius) * 1609.344, className: "radius-ring", interactive: false }).addTo(map);
     }
     $("#map-count").textContent = `${list.length} ${list.length === 1 ? "maker" : "makers"}`;
+    clearClusters();
     if (fit) {
       if (state.radius !== "all" && ring) {
         map.fitBounds(ring.getBounds(), { padding: [24, 24] });
@@ -302,7 +305,81 @@
         map.setView([state.origin.lat, state.origin.lng], 7);
       }
     }
+    setTimeout(updateClusters, fit ? 450 : 0);
   }
+  // Overlapping pins are grouped into a small count badge so every maker stays reachable.
+  let clusterMarkers = [];
+  let clusterSig = "";
+  function clearClusters() {
+    clusterMarkers.forEach((c) => map.removeLayer(c));
+    clusterMarkers = [];
+    markers.forEach((x) => { const el = x.marker.getElement(); if (el) el.style.visibility = ""; });
+  }
+  function clusterPopupHTML(group) {
+    return '<div class="cluster-list"><p class="cluster-title">' + group.length + ' makers here</p>'
+      + group.map((x) => '<button type="button" class="cluster-item" data-slug="' + esc(x.m.slug) + '"><b>' + esc(x.m.name) + '</b><span>' + esc(x.m.town) + ', ' + esc(x.m.county) + ' · ' + esc(x.m.sub) + '</span></button>').join("")
+      + '</div>';
+  }
+  function updateClusters() {
+    if (!mapReady || $("#view-map").hidden) return;
+    clearClusters();
+    const pts = markers.map((x) => ({ x, p: map.latLngToLayerPoint(x.marker.getLatLng()) }));
+    // Greedy grouping: a pin joins a group only if it overlaps that group's badge/pin centre,
+    // so chains of nearby pins are not merged into one giant cluster.
+    const used = new Array(pts.length).fill(false);
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      if (used[i]) continue;
+      used[i] = true;
+      const group = [pts[i]];
+      for (let j = i + 1; j < pts.length; j++) {
+        if (!used[j] && pts[i].p.distanceTo(pts[j].p) < 34) { used[j] = true; group.push(pts[j]); }
+      }
+      out.push(group.map((q) => q.x));
+    }
+    // Merge groups whose badges/pins would still overlap each other.
+    const centre = (g) => {
+      const lat = g.reduce((a, x) => a + x.m.lat, 0) / g.length;
+      const lng = g.reduce((a, x) => a + x.m.lng, 0) / g.length;
+      return map.latLngToLayerPoint([lat, lng]);
+    };
+    const need = (a, b) => (a.length > 1 ? 23 : 17) + (b.length > 1 ? 23 : 17) + 2;
+    let merged = true;
+    while (merged) {
+      merged = false;
+      outer:
+      for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+        if (centre(out[i]).distanceTo(centre(out[j])) < need(out[i], out[j])) {
+          out[i] = out[i].concat(out[j]); out.splice(j, 1); merged = true; break outer;
+        }
+      }
+    }
+    out.forEach((group) => {
+      if (group.length < 2) return;
+      group.forEach((x) => { const el = x.marker.getElement(); if (el) el.style.visibility = "hidden"; });
+      const lat = group.reduce((a, x) => a + x.m.lat, 0) / group.length;
+      const lng = group.reduce((a, x) => a + x.m.lng, 0) / group.length;
+      const cm = L.marker([lat, lng], {
+        icon: L.divIcon({ className: "", html: '<div class="cluster" role="button" aria-label="' + group.length + ' makers here: ' + esc(group.map((x) => x.m.name).join(", ")) + '">' + group.length + '</div>', iconSize: [0, 0] }),
+        keyboard: true, title: group.length + " makers here", zIndexOffset: 500
+      }).addTo(map);
+      cm.on("click", () => {
+        const bounds = L.latLngBounds(group.map((x) => [x.m.lat, x.m.lng]));
+        const z = map.getBoundsZoom(bounds, false, L.point(90, 90));
+        if (z > map.getZoom() && map.getZoom() < 16) {
+          map.fitBounds(bounds, { padding: [70, 70], maxZoom: 16 });
+        } else {
+          cm.bindPopup(clusterPopupHTML(group), { className: "cluster-pop", closeButton: true, offset: [0, -18] }).openPopup();
+        }
+      });
+      clusterMarkers.push(cm);
+    });
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest(".cluster-item");
+    if (b) location.hash = "#/maker/" + b.dataset.slug;
+  });
+
   function updateLocStatus() {
     const t = $("#map-status-text"), dot = $("#loc-dot");
     if (state.origin.isUser) { t.textContent = "Centred on your location"; dot.classList.add("is-user"); $("#loc-btn").hidden = true; }
@@ -678,6 +755,7 @@
     }
     if (galleryCtl) { galleryCtl.destroy(); galleryCtl = null; }
     const wantMap = /^#\/map/.test(h);
+    const wantDiscover = h === "#discover";
     show(wantMap ? "map" : "list");
     document.title = "The Makers' Register · Trusted makers across England";
     if (wantMap) {
@@ -689,7 +767,8 @@
       state.view = "list";
       if (lastRoute === "profile") window.scrollTo(0, state.scrollY);
     }
-    if (lastRoute !== "profile" && !wantMap) window.scrollTo(0, 0);
+    if (lastRoute !== "profile" && !wantMap && !wantDiscover) window.scrollTo(0, 0);
+    if (wantDiscover) setTimeout(() => { const d = $("#discover"); window.scrollTo({ top: d.getBoundingClientRect().top + window.scrollY - topbarEl.offsetHeight, behavior: reduceMotion ? "auto" : "smooth" }); }, 30);
     lastRoute = wantMap ? "map" : "list";
   }
   feed.addEventListener("click", () => { state.scrollY = window.scrollY; });
@@ -742,7 +821,7 @@
     const examples = ["honey", "saddlery", "a blacksmith", "cheese", "a roofer", "pottery", "flowers", "a chair maker"];
     const base = "What are you looking for? ";
     let k = 0;
-    const paint = () => { rot.innerHTML = "<span>" + base + "<em>" + examples[k] + "…</em></span>"; };
+    const paint = () => { rot.innerHTML = '<span><span class="hs-long">'  + base + '</span><span class="hs-short">Try </span><em>' + examples[k] + '…</em></span>'; };
     paint();
     if (reduceMotion) return;
     setInterval(() => {
@@ -847,6 +926,16 @@
 
   renderFeed();
   updateFilterUI();
+  // "Scroll to explore" cue: scroll to the categories without changing the route hash.
+  const heroScroll = $(".hero-scroll");
+  if (heroScroll) heroScroll.addEventListener("click", (e) => {
+    e.preventDefault();
+    const d = $("#discover");
+    const top = d.getBoundingClientRect().top + window.scrollY - topbarEl.offsetHeight;
+    window.scrollTo({ top, behavior: reduceMotion ? "auto" : "smooth" });
+  });
+  if (location.hash === "#discover") setTimeout(() => { const d = $("#discover"); window.scrollTo(0, d.getBoundingClientRect().top + window.scrollY - topbarEl.offsetHeight); }, 50);
+
   route();
   observeHero();
   watchReveals();

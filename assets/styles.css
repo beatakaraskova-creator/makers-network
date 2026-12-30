@@ -678,3 +678,71 @@ html.cat-sheet-open,html.cat-sheet-open body{overflow:hidden}
 .scrim.is-portal{background:rgba(var(--deep),.18)}
 .cat-menu.is-sheet ~ .scrim{}
 body:has(.cat-menu.is-sheet:not([hidden])) .scrim.is-portal{background:rgba(var(--deep),.42);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+
+/* ---------- QA fixes (v10) ---------- */
+/* Touch targets at least 44px on touch screens; visuals unchanged where noted */
+@media (pointer:coarse){
+  .brand{min-height:44px}
+  .vt-btn{min-width:44px;min-height:44px;justify-content:center}
+  .theme-btn{width:44px;height:44px}
+  .cat-btn{min-height:44px}
+  .r-btn{min-height:44px}
+  .loc-btn{min-height:44px;display:inline-flex;align-items:center;padding:0 2px}
+  .back{min-height:44px}
+  .spot-btn{min-height:44px}
+  .foot-install{min-height:44px}
+  .theme-install{min-height:44px}
+  .install-close{width:44px;height:44px;top:8px;right:8px}
+  .cat-sheet-close{width:44px;height:44px}
+  .hs-clear{width:44px;height:44px}
+  .hs-go{min-height:44px}
+  .g-arrow{width:46px;height:46px}
+  .g-dots button{width:44px;height:44px}
+  .g-dots{gap:0}
+  .leaflet-control-zoom a{width:44px!important;height:44px!important;line-height:44px!important}
+  .leaflet-popup.maker-pop a.leaflet-popup-close-button{width:44px;height:44px;line-height:43px}
+  .visit-address a{display:inline-block;padding:10px 0;margin:-10px 0}
+  .leaflet-control-attribution a{display:inline-block;padding:14px 2px;margin:-14px 0}
+  .hero-scroll{width:44px;height:44px;display:grid;place-items:center}
+  .clear-filter{position:relative}
+  .clear-filter::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
+  .hero-search input{min-height:44px}
+}
+/* Search field shows keyboard focus */
+.hero-search:focus-within{box-shadow:0 20px 50px -22px rgba(0,0,0,.6),inset 0 0 0 1px rgba(201,169,110,.55),0 0 0 3px rgba(201,169,110,.75)}
+/* Shorter rotating placeholder on narrow phones */
+.hs-rot .hs-short{display:none}
+@media (max-width:430px){
+  .hs-rot .hs-long{display:none}
+  .hs-rot .hs-short{display:inline}
+  .hs-rot{font-size:14.5px}
+}
+/* Map clusters for overlapping pins */
+.cluster{width:44px;height:44px;transform:translate(-22px,-22px);border-radius:50%;display:grid;place-items:center;background:var(--green);color:var(--gold-soft);font:600 15px var(--sans);box-shadow:0 0 0 3px rgba(251,248,241,.9),0 0 0 4px rgba(201,169,110,.8),0 6px 14px rgba(var(--deep),.35);cursor:pointer}
+.cluster-pop .leaflet-popup-content-wrapper{background:var(--paper);border-radius:18px;box-shadow:var(--shadow-lg),inset 0 0 0 1px rgba(176,141,87,.4)}
+.cluster-pop .leaflet-popup-content{margin:12px;min-width:210px}
+.cluster-list{display:flex;flex-direction:column;gap:4px}
+.cluster-title{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:2px 6px 6px}
+.cluster-item{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:10px 10px;border-radius:12px;min-height:44px}
+.cluster-item:hover{background:var(--cream-2)}
+.cluster-item b{font-family:var(--serif);font-size:19px;font-weight:600;color:var(--green)}
+.cluster-item span{font-size:12px;color:var(--muted)}
+@media (max-width:430px){
+  .map-panel{padding-left:12px;padding-right:12px}
+  .radius{gap:2px}
+  .radius-label{padding:0 2px 0 6px;letter-spacing:.12em}
+  .r-btn{padding-left:9px;padding-right:9px}
+}
+@media (max-width:350px){
+  .radius-label{display:none}
+  .r-btn{padding-left:8px;padding-right:8px;font-size:12px}
+}
+/* Keep the slim header while touch targets grow to 44px */
+@media (pointer:coarse){
+  .topbar-inner{padding-top:4px;padding-bottom:4px;min-height:54px}
+  .view-toggle{padding:2px}
+  .leaflet-control-attribution a{padding-top:16px;padding-bottom:16px;margin-top:-16px;margin-bottom:-16px}
+}
+@media (pointer:coarse){
+  .leaflet-control-attribution a{padding-left:12px;padding-right:12px;margin-left:-12px;margin-right:-12px}
+}
