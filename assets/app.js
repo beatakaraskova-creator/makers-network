@@ -223,15 +223,19 @@
   function renderProfile(m) {
     currentProfile = m;
     const n = m.photoCount || 4;
-    const slides = Array.from({ length: n }, (_, k) => `<figure class="g-slide"><img src="${img(m, k + 1)}" srcset="${srcset(m, k + 1)}" sizes="(min-width:760px) 62vw, 92vw" alt="${esc(m.name)} — photograph ${k + 1} of ${n}" ${k ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async"></figure>`).join("");
+    const slide = (k, clone) => '<figure class="g-slide' + (clone ? " is-clone" : "") + '"' + (clone ? ' aria-hidden="true"' : "") + '><img src="' + img(m, k + 1) + '" srcset="' + srcset(m, k + 1) + '" sizes="(min-width:760px) 62vw, 92vw" alt="' + (clone ? "" : esc(m.name) + " — photograph " + (k + 1) + " of " + n) + '" ' + (k || clone ? 'loading="lazy"' : 'fetchpriority="high"') + ' decoding="async" draggable="false"></figure>';
+    const slides = (n > 1 ? slide(n - 1, true) : "") + Array.from({ length: n }, (_, k) => slide(k, false)).join("") + (n > 1 ? slide(0, true) : "");
     const years = new Date().getFullYear() - m.est;
     const related = MAKERS.filter((x) => x.slug !== m.slug && (x.sub === m.sub || x.cat === m.cat)).sort((a, b) => (b.sub === m.sub) - (a.sub === m.sub)).slice(0, 4);
     profileEl.innerHTML = `<article class="profile">
       <div class="profile-top"><button class="back" id="back-btn">${I.back}<span>Back to the Register</span></button></div>
-      <div class="gallery">
-        <div class="gallery-track" id="g-track">${slides}</div>
-        <span class="g-count" id="g-count">1 / ${n}</span>
-        <div class="g-dots" id="g-dots">${Array.from({ length: n }, (_, k) => `<i class="${k ? "" : "on"}"></i>`).join("")}</div>
+      <div class="gallery" id="gallery" role="region" aria-roledescription="carousel" aria-label="Photographs of ${esc(m.name)}">
+        <div class="gallery-viewport" id="g-viewport" tabindex="0" aria-label="Photograph gallery. Use the left and right arrow keys to change photograph.">
+          <div class="gallery-track" id="g-track">${slides}</div>
+        </div>
+        ${n > 1 ? '<button type="button" class="g-arrow g-prev" id="g-prev" aria-label="Previous photograph">' + CHEV_L + '</button><button type="button" class="g-arrow g-next" id="g-next" aria-label="Next photograph">' + CHEV_R + '</button>' : ""}
+        <span class="g-count" id="g-count" aria-live="polite">1 / ${n}</span>
+        <div class="g-dots" id="g-dots">${Array.from({ length: n }, (_, k) => '<button type="button" class="' + (k ? "" : "on") + '" aria-label="Show photograph ' + (k + 1) + ' of ' + n + '" aria-current="' + (k ? "false" : "true") + '"></button>').join("")}</div>
       </div>
       <div class="p-body">
         <div class="p-tags"><span class="tag">${esc(m.cat)}</span><span class="tag">${esc(m.sub)}</span></div>
@@ -263,18 +267,267 @@
       </div></div>` : ""}
     </article>`;
     renderProfileDistance();
-    const track = $("#g-track");
-    track.addEventListener("scroll", () => {
-      const i = Math.round(track.scrollLeft / (track.firstElementChild.getBoundingClientRect().width + 10));
-      $("#g-count").textContent = `${Math.min(i + 1, n)} / ${n}`;
-      [...$("#g-dots").children].forEach((d, k) => d.classList.toggle("on", k === i));
-    }, { passive: true });
+    initGallery(m, n);
     $("#back-btn").addEventListener("click", () => {
       if (history.state && history.state.fromApp) history.back();
       else location.hash = state.view === "map" ? "#/map" : "#/";
     });
     document.title = `${m.name} · The Makers' Register`;
   }
+
+  // ---------- Profile gallery carousel ----------
+  let galleryCtl = null;
+  const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const CHEV_L = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+  const CHEV_R = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+  const CLOSE_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+  function initGallery(m, n) {
+    if (galleryCtl) { galleryCtl.destroy(); galleryCtl = null; }
+    const gallery = $("#gallery"), vp = $("#g-viewport"), track = $("#g-track");
+    const dots = [...$("#g-dots").children];
+    const count = $("#g-count");
+    const ac = new AbortController();
+    const on = (el, ev, fn, opt = {}) => el.addEventListener(ev, fn, { ...opt, signal: ac.signal });
+    const multi = n > 1;
+    // track children: [clone of last] real 0..n-1 [clone of first]; pos is index into children
+    let pos = multi ? 1 : 0;
+    let animating = false;
+    let lb = null;
+
+    const real = () => multi ? ((pos - 1) % n + n) % n : 0;
+    const slides = () => [...track.children];
+    function offsetFor(p, drag = 0) {
+      const s = slides()[p];
+      if (!s) return 0;
+      return vp.clientWidth / 2 - (s.offsetLeft + s.offsetWidth / 2) + drag;
+    }
+    function setX(x, animate) {
+      track.style.transition = animate && !REDUCED.matches ? "" : "none";
+      track.style.transform = `translate3d(${x}px,0,0)`;
+      if (!animate) { void track.offsetWidth; track.style.transition = ""; }
+    }
+    function paint() {
+      const r = real();
+      count.textContent = `${r + 1} / ${n}`;
+      dots.forEach((d, k) => { d.classList.toggle("on", k === r); d.setAttribute("aria-current", k === r ? "true" : "false"); });
+      slides().forEach((s, k) => s.classList.toggle("is-current", k === pos));
+      if (lb) lb.sync();
+    }
+    function settle() {
+      // after moving onto a clone, silently jump to the matching real slide
+      if (multi && pos === 0) pos = n;
+      else if (multi && pos === n + 1) pos = 1;
+      setX(offsetFor(pos), false);
+      animating = false;
+    }
+    function moveTo(p, animate = true) {
+      pos = p;
+      animating = animate && !REDUCED.matches;
+      setX(offsetFor(pos), animate);
+      if (!animating) settle();
+      paint();
+    }
+    on(track, "transitionend", (e) => { if (e.target === track && e.propertyName === "transform") settle(); });
+
+    function step(dir) {
+      if (!multi) return;
+      if (animating) settle();
+      // keep pos within the clone range
+      if (pos <= 0) pos = n; else if (pos >= n + 1) pos = 1;
+      setX(offsetFor(pos), false);
+      moveTo(pos + dir, true);
+    }
+    function goTo(k) {
+      if (!multi) return;
+      if (animating) settle();
+      moveTo(k + 1, true);
+    }
+
+    // ----- autoplay -----
+    let timer = null, hover = false, focused = false, touching = false, holdUntil = 0;
+    function stopTimer() { if (timer) { clearTimeout(timer); timer = null; } }
+    function schedule(delay = 5000) {
+      stopTimer();
+      if (!multi || REDUCED.matches) return;
+      timer = setTimeout(tick, delay);
+    }
+    function tick() {
+      timer = null;
+      const now = Date.now();
+      if (document.hidden || hover || focused || touching || lb || now < holdUntil) {
+        const wait = now < holdUntil ? Math.max(250, holdUntil - now) : 700;
+        schedule(wait);
+        return;
+      }
+      step(1);
+      schedule(5000);
+    }
+    function manual() { holdUntil = Date.now() + 10000; schedule(10000); }
+
+    // ----- arrows, dots, keyboard -----
+    if (multi) {
+      on($("#g-prev"), "click", () => { step(-1); manual(); });
+      on($("#g-next"), "click", () => { step(1); manual(); });
+    }
+    dots.forEach((d, k) => on(d, "click", () => { goTo(k); manual(); }));
+    on(gallery, "keydown", (e) => {
+      if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); manual(); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); step(1); manual(); }
+    });
+    on(gallery, "pointerenter", (e) => { if (e.pointerType === "mouse") hover = true; });
+    on(gallery, "pointerleave", (e) => { if (e.pointerType === "mouse") hover = false; });
+    on(gallery, "focusin", (e) => { focused = !!(e.target.matches && e.target.matches(":focus-visible")); });
+    on(gallery, "focusout", (e) => { if (!gallery.contains(e.relatedTarget)) focused = false; });
+    on(document, "visibilitychange", () => { if (!document.hidden) schedule(5000); });
+
+    // ----- drag / swipe (shared by gallery and lightbox) -----
+    function draggable(el, opts) {
+      let id = null, x0 = 0, y0 = 0, dx = 0, t0 = 0, axis = null, moved = false;
+      on(el, "pointerdown", (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        if (e.target.closest("button")) return;
+        id = e.pointerId; x0 = e.clientX; y0 = e.clientY; dx = 0; t0 = Date.now(); axis = null; moved = false;
+        touching = true;
+      });
+      on(el, "pointermove", (e) => {
+        if (e.pointerId !== id) return;
+        const mx = e.clientX - x0, my = e.clientY - y0;
+        if (!axis && (Math.abs(mx) > 8 || Math.abs(my) > 8)) {
+          axis = Math.abs(mx) > Math.abs(my) ? "x" : "y";
+          if (axis === "x") { try { el.setPointerCapture(id); } catch (_) {} if (animating) settle(); }
+        }
+        if (axis === "x") {
+          dx = mx; moved = true;
+          opts.drag(dx);
+        }
+      });
+      const end = (e) => {
+        if (e.pointerId !== id) return;
+        id = null; touching = false;
+        const dt = Date.now() - t0;
+        if (axis === "x" && moved) {
+          const w = el.clientWidth;
+          const flick = Math.abs(dx) > 30 && dt < 300;
+          const far = Math.abs(dx) > Math.min(90, w * 0.18);
+          opts.release(far || flick ? (dx < 0 ? 1 : -1) : 0);
+          manual();
+          suppressClick = true; setTimeout(() => { suppressClick = false; }, 350);
+        } else if (!axis && e.type === "pointerup" && opts.tap) {
+          opts.tap(e);
+        }
+      };
+      on(el, "pointerup", end);
+      on(el, "pointercancel", end);
+      on(window, "pointerup", end);
+      on(window, "pointercancel", end);
+      on(el, "dragstart", (e) => e.preventDefault());
+    }
+    let suppressClick = false;
+    draggable(vp, {
+      drag: (dx) => { if (multi) setX(offsetFor(pos, dx * (Math.abs(dx) > vp.clientWidth ? 1 : 1)), false); },
+      release: (dir) => { if (!multi) return; if (dir) { setX(offsetFor(pos), false); moveTo(pos + dir, true); } else moveTo(pos, true); },
+      tap: () => openLightbox()
+    });
+    on(vp, "click", (e) => { if (suppressClick) { e.preventDefault(); e.stopPropagation(); } });
+
+    // ----- lightbox -----
+    function openLightbox() {
+      if (lb) return;
+      const root = document.createElement("div");
+      root.className = "lightbox";
+      root.setAttribute("role", "dialog");
+      root.setAttribute("aria-modal", "true");
+      root.setAttribute("aria-label", `${m.name} photographs`);
+      root.innerHTML = `
+        <button type="button" class="lb-close" aria-label="Close photographs">${CLOSE_X}</button>
+        <div class="lb-stage" id="lb-stage">
+          ${Array.from({ length: n }, (_, k) => `<figure class="lb-slide"><img src="${img(m, k + 1)}" alt="${esc(m.name)} — photograph ${k + 1} of ${n}" decoding="async"></figure>`).join("")}
+        </div>
+        ${multi ? `<button type="button" class="g-arrow lb-prev" aria-label="Previous photograph">${CHEV_L}</button>
+        <button type="button" class="g-arrow lb-next" aria-label="Next photograph">${CHEV_R}</button>` : ""}
+        <div class="lb-foot"><span class="lb-count"></span>
+          ${multi ? `<div class="g-dots lb-dots">${Array.from({ length: n }, (_, k) => `<button type="button" aria-label="Show photograph ${k + 1} of ${n}"></button>`).join("")}</div>` : ""}
+        </div>`;
+      document.body.appendChild(root);
+      document.body.classList.add("lb-open");
+      const stage = root.querySelector(".lb-stage");
+      const lbSlides = [...stage.children];
+      const lbDots = [...root.querySelectorAll(".lb-dots button")];
+      const lbCount = root.querySelector(".lb-count");
+      let lx = 0;
+      const show = (animate = true) => {
+        const r = real();
+        lbSlides.forEach((s, k) => { s.classList.toggle("on", k === r); });
+        lbDots.forEach((d, k) => { d.classList.toggle("on", k === r); d.setAttribute("aria-current", k === r ? "true" : "false"); });
+        lbCount.textContent = `${r + 1} / ${n}`;
+        stage.style.transition = animate ? "" : "none";
+        stage.style.transform = `translate3d(${lx}px,0,0)`;
+      };
+      lb = {
+        sync: () => { lx = 0; show(true); },
+        close: () => closeLightbox()
+      };
+      show(false);
+      requestAnimationFrame(() => root.classList.add("is-open"));
+      const prev = root.querySelector(".lb-prev"), next = root.querySelector(".lb-next");
+      if (prev) prev.addEventListener("click", () => { step(-1); manual(); });
+      if (next) next.addEventListener("click", () => { step(1); manual(); });
+      lbDots.forEach((d, k) => d.addEventListener("click", () => { goTo(k); manual(); }));
+      root.querySelector(".lb-close").addEventListener("click", closeLightbox);
+      root.addEventListener("click", (e) => { if (e.target === root || e.target === stage || e.target.classList.contains("lb-slide")) { if (!suppressClick) closeLightbox(); } });
+      draggable(stage, {
+        drag: (dx) => { lx = dx; stage.style.transition = "none"; stage.style.transform = `translate3d(${dx}px,0,0)`; lbSlides.forEach(s => s.style.opacity = ""); },
+        release: (dir) => {
+          lx = 0;
+          stage.style.transition = "";
+          if (dir && multi) step(dir); else show(true);
+        },
+        tap: (e) => { if (e.target.tagName !== "IMG") closeLightbox(); }
+      });
+      lbKey = (e) => {
+        if (e.key === "Escape") { e.preventDefault(); closeLightbox(); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); manual(); }
+        else if (e.key === "ArrowRight") { e.preventDefault(); step(1); manual(); }
+        else if (e.key === "Tab") {
+          const f = [...root.querySelectorAll("button")];
+          const i = f.indexOf(document.activeElement);
+          e.preventDefault();
+          f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+        }
+      };
+      document.addEventListener("keydown", lbKey);
+      root.querySelector(".lb-close").focus({ preventScroll: true });
+    }
+    let lbKey = null, opener = null;
+    function closeLightbox() {
+      if (!lb) return;
+      const root = document.querySelector(".lightbox");
+      document.removeEventListener("keydown", lbKey);
+      lb = null;
+      root.classList.remove("is-open");
+      document.body.classList.remove("lb-open");
+      setTimeout(() => root.remove(), REDUCED.matches ? 0 : 350);
+      vp.focus({ preventScroll: true });
+      schedule(5000);
+    }
+
+    // resize
+    on(window, "resize", () => { if (animating) settle(); setX(offsetFor(pos), false); });
+
+    setX(offsetFor(pos), false);
+    paint();
+    schedule(5000);
+
+    galleryCtl = {
+      destroy() {
+        stopTimer();
+        ac.abort();
+        if (lb) { const root = document.querySelector(".lightbox"); document.removeEventListener("keydown", lbKey); if (root) root.remove(); document.body.classList.remove("lb-open"); lb = null; }
+      }
+    };
+  }
+
   function renderProfileDistance() {
     const el = $("#visit-dist");
     if (!el || !currentProfile) return;
@@ -312,6 +565,7 @@
       lastRoute = "profile";
       return;
     }
+    if (galleryCtl) { galleryCtl.destroy(); galleryCtl = null; }
     const wantMap = /^#\/map/.test(h);
     show(wantMap ? "map" : "list");
     document.title = "The Makers' Register · Trusted makers across England";
