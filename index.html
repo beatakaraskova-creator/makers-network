@@ -12,6 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<link rel="preload" as="image" href="assets/img/heather-beck-honey-3-sm.webp" imagesrcset="assets/img/heather-beck-honey-3-sm.webp 640w, assets/img/heather-beck-honey-3.webp 1200w" imagesizes="100vw" fetchpriority="high">
 <link rel="preload" href="assets/fonts/cormorant.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="assets/fonts/manrope.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="assets/vendor/leaflet.css">
@@ -21,6 +22,7 @@ if(q&&T[q]){t=q;try{localStorage.setItem("mr-theme",q)}catch(e){}}
 else{try{var s=localStorage.getItem("mr-theme");if(s&&T[s])t=s}catch(e){}}
 if(t&&t!=="espresso")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();
 </script>
+<script>window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__mrInstallPrompt=e;window.dispatchEvent(new Event("mr-installprompt"))});</script>
 <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
@@ -53,6 +55,7 @@ if(t&&t!=="espresso")document.documentElement.setAttribute("data-theme",t);}catc
           <button class="theme-opt" role="radio" data-theme-choice="espresso" aria-checked="true"><span class="sw" style="background:#2A1E16"></span><span class="nm">Espresso<small>Warm ivory</small></span><span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>
           <button class="theme-opt" role="radio" data-theme-choice="oxblood" aria-checked="false"><span class="sw" style="background:#4A1C1F"></span><span class="nm">Oxblood<small>Soft parchment</small></span><span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>
           <button class="theme-opt" role="radio" data-theme-choice="olive" aria-checked="false"><span class="sw" style="background:#4A4429"></span><span class="nm">Olive bronze<small>Pale linen</small></span><span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>
+          <button class="theme-install" id="menu-install"><span class="ti-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14"/></svg></span>Install app</button>
         </div>
       </div>
     </nav>
@@ -80,13 +83,67 @@ if(t&&t!=="espresso")document.documentElement.setAttribute("data-theme",t);}catc
 <main id="main">
   <!-- LIST VIEW -->
   <section class="view" id="view-list" aria-label="Maker list">
-    <div class="intro">
-      <p class="eyebrow">The Register · England</p>
-      <h1 class="intro-title">Makers worth<br><em>the journey.</em></h1>
-      <p class="intro-text">Independent growers, craftspeople and trades, chosen for the quality of their work and the care behind it.</p>
-      <div class="intro-rule" aria-hidden="true"><span></span><i></i><span></span></div>
-    </div>
-    <div class="feed-head">
+    <section class="hero" id="hero" aria-label="Welcome">
+      <div class="hero-slides" aria-hidden="true">
+        <div class="hero-slide is-active"><img src="assets/img/heather-beck-honey-3-sm.webp" srcset="assets/img/heather-beck-honey-3-sm.webp 640w, assets/img/heather-beck-honey-3.webp 1200w" sizes="100vw" alt="" fetchpriority="high" decoding="async"></div>
+        <div class="hero-slide" data-src="assets/img/blackbrook-forge-3"></div>
+        <div class="hero-slide" data-src="assets/img/fell-and-bridle-3"></div>
+        <div class="hero-slide" data-src="assets/img/gale-bank-dairy-1"></div>
+        <div class="hero-slide" data-src="assets/img/orchard-gate-fruit-1"></div>
+      </div>
+      <div class="hero-scrim" aria-hidden="true"></div>
+      <div class="hero-inner">
+        <p class="hero-eyebrow">The Makers' Register · England</p>
+        <h1 class="hero-title">Finally, the makers<br>you've been <em>looking&nbsp;for.</em></h1>
+        <p class="hero-sub">Independent growers, craftspeople and trades, chosen for the quality of their work and the care behind it.</p>
+        <form class="hero-search" id="hero-search" role="search" autocomplete="off">
+          <svg class="hs-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+          <label class="sr-only" for="hero-q">What are you looking for?</label>
+          <input id="hero-q" type="search" enterkeyhint="search" placeholder="What are you looking for?">
+          <span class="hs-rot" id="hs-rot" aria-hidden="true"><span>honey</span></span>
+          <button class="hs-clear" id="hs-clear" type="button" aria-label="Clear search" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+          <button class="hs-go" type="submit">Search</button>
+        </form>
+        <p class="hero-stat"><span class="hero-stat-n">20</span> trusted makers across England</p>
+      </div>
+      <a class="hero-scroll" href="#discover" aria-label="Scroll to explore"><span></span></a>
+    </section>
+
+    <section class="discover" id="discover" aria-label="Browse by category">
+      <div class="sec-head reveal">
+        <p class="eyebrow">Browse the Register</p>
+        <h2 class="sec-title">Find it by <em>craft</em></h2>
+      </div>
+      <div class="tiles">
+        <button class="tile reveal" data-group="Food and Drink">
+          <img src="assets/img/gale-bank-dairy-2-sm.webp" srcset="assets/img/gale-bank-dairy-2-sm.webp 640w, assets/img/gale-bank-dairy-2.webp 1200w" sizes="(min-width:760px) 33vw, 100vw" alt="" loading="lazy" decoding="async">
+          <span class="tile-body"><span class="tile-kicker">Growers and producers</span><span class="tile-name">Food and Drink</span><span class="tile-meta">Meat, cheese, honey, flowers and more</span></span>
+        </button>
+        <button class="tile reveal" data-group="Craft and Materials">
+          <img src="assets/img/eel-beck-pottery-2-sm.webp" srcset="assets/img/eel-beck-pottery-2-sm.webp 640w, assets/img/eel-beck-pottery-2.webp 1200w" sizes="(min-width:760px) 33vw, 100vw" alt="" loading="lazy" decoding="async">
+          <span class="tile-body"><span class="tile-kicker">Workshops and studios</span><span class="tile-name">Craft and Materials</span><span class="tile-meta">Leather, forge, wood, textiles, pottery</span></span>
+        </button>
+        <button class="tile reveal" data-group="Services">
+          <img src="assets/img/yew-tree-gardens-4-sm.webp" srcset="assets/img/yew-tree-gardens-4-sm.webp 640w, assets/img/yew-tree-gardens-4.webp 1200w" sizes="(min-width:760px) 33vw, 100vw" alt="" loading="lazy" decoding="async">
+          <span class="tile-body"><span class="tile-kicker">Skilled hands at work</span><span class="tile-name">Services</span><span class="tile-meta">Roofing, repairs, gardens, animal care</span></span>
+        </button>
+      </div>
+    </section>
+
+    <section class="spotlight reveal" id="spotlight" aria-label="Maker of the week">
+      <div class="spot-media">
+        <img src="assets/img/heather-beck-honey-3-sm.webp" srcset="assets/img/heather-beck-honey-3-sm.webp 640w, assets/img/heather-beck-honey-3.webp 1200w" sizes="(min-width:900px) 50vw, 100vw" alt="Elsie Wainwright tending the hives at Heather Beck Honey" loading="lazy" decoding="async">
+      </div>
+      <div class="spot-body">
+        <p class="eyebrow">Maker of the week</p>
+        <blockquote class="spot-quote">“We follow the heather up onto the tops each August.”</blockquote>
+        <p class="spot-story">The Wainwright family have kept bees on the edge of the North York Moors since 1984. Granddaughter Elsie now runs the apiary, jarring every batch cold so the heather honey keeps its dark, jelly-like set.</p>
+        <p class="spot-name">Heather Beck Honey <span>· Helmsley, North Yorkshire</span></p>
+        <a class="spot-btn" href="#/maker/heather-beck-honey">Meet the maker <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </section>
+
+    <div class="feed-head" id="feed-anchor">
       <h2 class="feed-title" id="feed-title">All makers</h2>
       <span class="feed-count" id="feed-count"></span>
     </div>
@@ -95,8 +152,7 @@ if(t&&t!=="espresso")document.documentElement.setAttribute("data-theme",t);}catc
       <div class="intro-rule" aria-hidden="true"><span></span><i></i><span></span></div>
       <p class="foot-brand">The Makers' Register</p>
       <p class="foot-note">Photographs courtesy of Unsplash contributors.</p>
-      <button class="install-btn" id="install-btn" hidden>Add to home screen</button>
-      <p class="install-hint" id="install-hint" hidden>To keep the Register on your home screen, tap Share and choose “Add to Home Screen”.</p>
+      <button class="foot-install" id="install-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14"/></svg>Install app</button>
     </footer>
   </section>
 

@@ -38,7 +38,8 @@
   const mapsUrl = (m) => `https://www.google.com/maps/search/?api=1&query=${m.lat},${m.lng}`;
 
   function filtered({ withRadius = false } = {}) {
-    let list = MAKERS.filter((m) => !state.sub || m.sub === state.sub);
+    let list = MAKERS.filter((m) => (!state.sub || m.sub === state.sub) && (!state.group || m.cat === state.group));
+    if (state.q) list = list.filter((m) => matchesQuery(m, state.q));
     if (withRadius && state.radius !== "all") {
       const r = Number(state.radius);
       list = list.filter((m) => haversineMiles(state.origin, m) <= r);
@@ -86,20 +87,26 @@
     const s = e.target.closest("[data-sub]");
     if (s) {
       state.sub = s.dataset.sub || null;
+      state.group = null;
       closeMenu();
       updateFilterUI();
       renderFeed();
       if (mapReady) refreshMap(true);
     }
   });
-  $("#clear-filter").addEventListener("click", () => { state.sub = null; updateFilterUI(); renderFeed(); if (mapReady) refreshMap(true); });
+  $("#clear-filter").addEventListener("click", () => { state.sub = null; state.group = null; updateFilterUI(); renderFeed(); if (mapReady) refreshMap(true); });
 
   function updateFilterUI() {
     const af = $("#active-filter");
+    document.querySelectorAll(".tile").forEach((t) => t.classList.toggle("is-active", t.dataset.group === state.group));
     if (state.sub) {
       af.hidden = false;
       $("#active-filter-text").textContent = state.sub;
       $("#cat-btn-label").textContent = catOf(state.sub).name;
+    } else if (state.group) {
+      af.hidden = false;
+      $("#active-filter-text").textContent = state.group;
+      $("#cat-btn-label").textContent = state.group;
     } else {
       af.hidden = true;
       $("#cat-btn-label").textContent = "All makers";
@@ -111,7 +118,7 @@
   function cardHTML(m, i) {
     return `<a class="card" href="#/maker/${m.slug}" style="animation-delay:${Math.min(i, 8) * 45}ms">
       <div class="card-media">
-        <img src="${img(m, 1, true)}" srcset="${srcset(m, 1)}" sizes="(min-width:1080px) 370px, (min-width:760px) 50vw, 100vw" alt="${esc(m.name)}, ${esc(m.sub)}" ${i < 2 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">
+        <img src="${img(m, 1, true)}" srcset="${srcset(m, 1)}" sizes="(min-width:1080px) 370px, (min-width:760px) 50vw, 100vw" alt="${esc(m.name)}, ${esc(m.sub)}" loading="lazy" decoding="async">
         <span class="card-index">Nº ${String(MAKERS.indexOf(m) + 1).padStart(2, "0")}</span>
         <span class="tag card-tag">${esc(m.sub)}</span>
       </div>
@@ -124,9 +131,9 @@
   }
   function renderFeed() {
     const list = filtered();
-    $("#feed-title").textContent = state.sub || "All makers";
+    $("#feed-title").textContent = state.q ? "Results for “" + state.q + "”" : (state.sub || state.group || "All makers");
     $("#feed-count").textContent = `${list.length} ${list.length === 1 ? "maker" : "makers"}`;
-    feed.innerHTML = list.length ? list.map(cardHTML).join("") : '<p class="empty">No makers here yet.</p>';
+    feed.innerHTML = list.length ? list.map(cardHTML).join("") : '<p class="empty">' + (state.q ? "No makers match that search yet. Try honey, saddlery or cheese." : "No makers here yet.") + '</p>';
   }
 
   // ---------- Map ----------
@@ -591,9 +598,121 @@
     if (a && !location.hash.startsWith("#/maker/")) { state.scrollY = window.scrollY; history.replaceState({ fromApp: false }, ""); }
   }, true);
 
+
+  // ---------- Homepage: hero, search, tiles, spotlight ----------
+  state.q = "";
+  state.group = null;
+  const heroEl = $("#hero");
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Hero slideshow: first image only is preloaded; the rest load after the page is idle.
+  (function heroSlides(){
+    const slides = [...heroEl.querySelectorAll(".hero-slide")];
+    const loadRest = () => slides.forEach((s) => {
+      if (!s.dataset.src || s.querySelector("img")) return;
+      const im = document.createElement("img");
+      im.alt = ""; im.decoding = "async";
+      im.srcset = s.dataset.src + "-sm.webp 640w, " + s.dataset.src + ".webp 1200w";
+      im.sizes = "100vw";
+      im.src = s.dataset.src + "-sm.webp";
+      s.appendChild(im);
+    });
+    if ("requestIdleCallback" in window) requestIdleCallback(loadRest, { timeout: 3000 }); else setTimeout(loadRest, 1800);
+    window.addEventListener("load", () => setTimeout(loadRest, 800));
+    if (reduceMotion || slides.length < 2) return;
+    let i = 0;
+    setInterval(() => {
+      if (document.hidden || $("#view-list").hidden) return;
+      const next = slides[(i + 1) % slides.length];
+      if (!next.querySelector("img")) return;
+      slides[i].classList.remove("is-active");
+      const im = next.querySelector("img");
+      im.style.animation = "none"; void im.offsetWidth; im.style.animation = "";
+      next.classList.add("is-active");
+      i = (i + 1) % slides.length;
+    }, 6500);
+  })();
+
+  // Rotating example placeholder
+  (function rotatingPlaceholder(){
+    const rot = $("#hs-rot"), input = $("#hero-q");
+    const examples = ["honey", "saddlery", "a blacksmith", "cheese", "a roofer", "pottery", "flowers", "a chair maker"];
+    const base = "What are you looking for? ";
+    let k = 0;
+    const paint = () => { rot.innerHTML = "<span>" + base + "<em>" + examples[k] + "…</em></span>"; };
+    paint();
+    if (reduceMotion) return;
+    setInterval(() => {
+      if (document.hidden || input.value || document.activeElement === input) return;
+      rot.classList.add("is-out");
+      setTimeout(() => { k = (k + 1) % examples.length; paint(); rot.classList.remove("is-out"); }, 460);
+    }, 2800);
+  })();
+
+  function norm(s) { return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+  function matchesQuery(m, q) {
+    const hay = norm([m.name, m.town, m.county, m.cat, m.sub, m.hook, (m.sells || []).join(" ")].join(" "));
+    const words = norm(q).split(/\s+/).filter(Boolean).map((w) => w.replace(/^(a|an|the)$/, "")).filter(Boolean);
+    return words.every((w) => hay.includes(w) || (w.endsWith("s") && hay.includes(w.slice(0, -1))) || hay.includes(w.replace(/er$/, "")));
+  }
+
+  function scrollToFeed() {
+    const el = $("#feed-anchor");
+    const top = el.getBoundingClientRect().top + window.scrollY - ($("#topbar").offsetHeight + 8);
+    window.scrollTo({ top, behavior: reduceMotion ? "auto" : "smooth" });
+  }
+  const heroForm = $("#hero-search"), heroQ = $("#hero-q"), hsClear = $("#hs-clear");
+  function applySearch(scroll) {
+    state.q = heroQ.value.trim();
+    heroForm.classList.toggle("has-value", !!heroQ.value);
+    hsClear.hidden = !heroQ.value;
+    renderFeed();
+    if (mapReady) refreshMap(true);
+    if (scroll && state.q) scrollToFeed();
+  }
+  heroForm.addEventListener("submit", (e) => { e.preventDefault(); heroQ.blur(); applySearch(true); });
+  let qTimer = null;
+  heroQ.addEventListener("input", () => {
+    heroForm.classList.toggle("has-value", !!heroQ.value);
+    hsClear.hidden = !heroQ.value;
+    clearTimeout(qTimer);
+    qTimer = setTimeout(() => applySearch(false), 180);
+  });
+  hsClear.addEventListener("click", () => { heroQ.value = ""; applySearch(false); heroQ.focus(); });
+
+  document.querySelectorAll(".tile").forEach((t) => t.addEventListener("click", () => {
+    const g = t.dataset.group;
+    state.group = state.group === g ? null : g;
+    state.sub = null;
+    updateFilterUI(); renderFeed(); if (mapReady) refreshMap(true);
+    scrollToFeed();
+  }));
+
+  // Transparent header while the hero is behind it
+  function updateHeader() {
+    const onList = !$("#view-list").hidden;
+    const over = onList && window.scrollY < heroEl.offsetHeight - $("#topbar").offsetHeight - 10;
+    document.body.classList.toggle("over-hero", over);
+  }
+  window.addEventListener("scroll", updateHeader, { passive: true });
+  window.addEventListener("resize", updateHeader);
+  window.addEventListener("hashchange", () => setTimeout(updateHeader, 0));
+  $("#btn-list").addEventListener("click", () => setTimeout(updateHeader, 0));
+  $("#btn-map").addEventListener("click", () => setTimeout(updateHeader, 0));
+
+  // Scroll reveal
+  const revealIO = "IntersectionObserver" in window && !reduceMotion ? new IntersectionObserver((entries) => {
+    entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add("is-in"); revealIO.unobserve(en.target); } });
+  }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 }) : null;
+  function watchReveals() {
+    document.querySelectorAll(".reveal:not(.is-in)").forEach((el) => { if (revealIO) revealIO.observe(el); else el.classList.add("is-in"); });
+  }
+
   renderFeed();
   updateFilterUI();
   route();
+  updateHeader();
+  watchReveals();
 
   // ---------- Colour themes ----------
   const THEMES = {
@@ -655,11 +774,156 @@
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
   }
-  let deferredPrompt = null;
-  const installBtn = $("#install-btn"), installHint = $("#install-hint");
-  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredPrompt = e; if (!standalone) installBtn.hidden = false; });
-  installBtn.addEventListener("click", async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; installBtn.hidden = true; });
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  if (isIOS && !standalone) installHint.hidden = false;
+  // ---------- Install experience ----------
+  (function installUI(){
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: fullscreen)").matches || navigator.standalone === true;
+    const ua = navigator.userAgent;
+    const isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const DISMISS_KEY = "mr-install-dismissed";
+    const FOURTEEN = 14 * 24 * 3600 * 1000;
+    let installed = false;
+    try { installed = localStorage.getItem("mr-install-done") === "1"; } catch (e) {}
+    const footBtn = $("#install-btn");
+    const menuBtn = $("#menu-install");
+    const DL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14"/></svg>';
+    const SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m8.2 6.6 3.8-3.8 3.8 3.8"/><path d="M8 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5H16"/></svg>';
+    const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></svg>';
+
+    const sheet = document.createElement("div");
+    sheet.className = "install-sheet";
+    sheet.id = "install-sheet";
+    sheet.hidden = true;
+    sheet.innerHTML = '<div class="install-card" role="dialog" aria-modal="false" aria-labelledby="install-title" aria-describedby="install-text">'
+      + '<div class="install-grip" aria-hidden="true"></div>'
+      + '<button class="install-close" id="install-x" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>'
+      + '<div class="install-main"><div class="install-icon" aria-hidden="true"><span class="monogram">MR</span></div>'
+      + '<div class="install-copy"><p class="install-eyebrow">The Makers\' Register</p><h2 class="install-title" id="install-title">Install The Makers\' Register</h2>'
+      + '<p class="install-text" id="install-text">Keep the Register on your home screen, opens like an app</p></div></div>'
+      + '<div class="install-guide" id="install-guide" hidden></div>'
+      + '<div class="install-actions"><button class="install-primary" id="install-go">' + DL + '<span>Install</span></button><button class="install-later" id="install-later">Not now</button></div>'
+      + '</div>';
+    document.body.appendChild(sheet);
+    const go = $("#install-go"), guide = $("#install-guide");
+
+    function mode() {
+      if (window.__mrInstallPrompt) return "prompt";
+      if (isIOS) return "ios";
+      return "other";
+    }
+    function dismissedRecently() {
+      try { const t = +localStorage.getItem(DISMISS_KEY); return t && Date.now() - t < FOURTEEN; } catch (e) { return false; }
+    }
+    function syncEntries() {
+      const hide = standalone || installed;
+      if (footBtn) footBtn.hidden = hide;
+      if (menuBtn) menuBtn.hidden = hide;
+    }
+    function renderMode() {
+      const m = mode();
+      const label = go.querySelector("span");
+      guide.hidden = true;
+      guide.innerHTML = "";
+      if (m === "prompt") {
+        label.textContent = "Install";
+        go.innerHTML = DL + "<span>Install</span>";
+        $("#install-text").textContent = "Keep the Register on your home screen, opens like an app";
+      } else if (m === "ios") {
+        go.innerHTML = SHARE + "<span>How to install</span>";
+        $("#install-text").textContent = "Keep the Register on your home screen, opens like an app";
+      } else {
+        go.innerHTML = DL + "<span>How to install</span>";
+        $("#install-text").textContent = "Keep the Register on your home screen, opens like an app";
+      }
+    }
+    function showGuide() {
+      const m = mode();
+      if (m === "ios") {
+        guide.innerHTML = '<ol class="guide-steps">'
+          + '<li><span class="guide-num">1</span><span class="guide-glyph">' + SHARE + '</span><span>Tap the <b>Share</b> icon in Safari\'s toolbar</span></li>'
+          + '<li><span class="guide-num">2</span><span class="guide-glyph">' + PLUS + '</span><span>Choose <b>Add to Home Screen</b>, then tap <b>Add</b></span></li>'
+          + '</ol><p class="guide-note">If you don\'t see Share, open this page in Safari first.</p>';
+      } else {
+        guide.innerHTML = '<ol class="guide-steps">'
+          + '<li><span class="guide-num">1</span><span class="guide-glyph">' + DL + '</span><span>Open this page in <b>Chrome</b> (Android or computer) or <b>Safari</b> (iPhone or iPad)</span></li>'
+          + '<li><span class="guide-num">2</span><span class="guide-glyph">' + PLUS + '</span><span>Use the browser menu and choose <b>Install app</b> or <b>Add to Home Screen</b></span></li>'
+          + '</ol>';
+      }
+      guide.hidden = false;
+    }
+    let lastFocus = null;
+    function openSheet(manual) {
+      if (standalone || installed) return;
+      renderMode();
+      lastFocus = document.activeElement;
+      sheet.hidden = false;
+      requestAnimationFrame(() => requestAnimationFrame(() => sheet.classList.add("is-open")));
+      if (manual) setTimeout(() => go.focus({ preventScroll: true }), 350);
+    }
+    function closeSheet(remember) {
+      if (sheet.hidden) return;
+      sheet.classList.remove("is-open");
+      if (remember) { try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch (e) {} }
+      setTimeout(() => { sheet.hidden = true; }, 600);
+      if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+    }
+    function hideAll() {
+      installed = true;
+      try { localStorage.setItem("mr-install-done", "1"); } catch (e) {}
+      sheet.classList.remove("is-open"); sheet.hidden = true;
+      syncEntries();
+    }
+
+    async function primary() {
+      const m = mode();
+      if (m === "prompt") {
+        const ev = window.__mrInstallPrompt;
+        try { ev.prompt(); const choice = await ev.userChoice; window.__mrInstallPrompt = null;
+          if (choice && choice.outcome === "accepted") hideAll(); else closeSheet(true);
+        } catch (e) { closeSheet(true); }
+        return;
+      }
+      if (!guide.hidden) { closeSheet(false); return; }
+      showGuide();
+      go.innerHTML = "<span>Done</span>";
+    }
+
+    go.addEventListener("click", primary);
+    $("#install-later").addEventListener("click", () => closeSheet(true));
+    $("#install-x").addEventListener("click", () => closeSheet(true));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(true); });
+
+    function manualOpen() {
+      closeThemePop(false);
+      openSheet(true);
+    }
+    if (footBtn) footBtn.addEventListener("click", manualOpen);
+    if (menuBtn) menuBtn.addEventListener("click", (e) => { e.stopPropagation(); manualOpen(); });
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      window.__mrInstallPrompt = e;
+      if (!sheet.hidden) renderMode();
+    });
+    window.addEventListener("mr-installprompt", () => { if (!sheet.hidden) renderMode(); });
+    window.addEventListener("appinstalled", hideAll);
+    window.matchMedia("(display-mode: standalone)").addEventListener?.("change", (e) => { if (e.matches) hideAll(); });
+
+    syncEntries();
+
+    // Auto prompt on first visit: after ~4s or first scroll, whichever comes first.
+    if (!standalone && !installed && !dismissedRecently()) {
+      let shown = false;
+      const auto = () => {
+        if (shown) return;
+        shown = true;
+        clearTimeout(timer);
+        window.removeEventListener("scroll", onScroll);
+        if (document.querySelector(".lightbox")) return;
+        openSheet(false);
+      };
+      const onScroll = () => { if (window.scrollY > 24) auto(); };
+      const timer = setTimeout(auto, 4000);
+      window.addEventListener("scroll", onScroll, { passive: true });
+    }
+  })();
 })();
