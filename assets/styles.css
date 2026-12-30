@@ -624,7 +624,7 @@ html.over-hero .filterbar{display:block;visibility:visible}
 /* ---------- Slim header (v8) ---------- */
 .topbar{background:var(--cream);backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:1px solid var(--line)}
 .topbar:not(.is-over){box-shadow:none}
-.topbar-inner{padding:8px 20px;min-height:64px}
+.topbar-inner{padding:8px 20px;min-height:63px}
 .topbar .monogram{width:40px;height:40px;font-size:16px;box-shadow:inset 0 0 0 1px rgba(201,169,110,.6),inset 0 0 0 3px var(--green),inset 0 0 0 4px rgba(201,169,110,.32)}
 .brand-name{font-size:20px}
 .filterbar{position:sticky;top:var(--header-h,64px);z-index:45;background:var(--cream);border-bottom:1px solid transparent;transition:border-color .25s ease}
@@ -643,3 +643,10 @@ html.over-hero .filterbar{display:block;visibility:visible}
   .topbar .monogram{width:36px;height:36px;font-size:14px}
   .brand-name{font-size:14.5px}
 }
+
+.cat-btn-label{white-space:nowrap}
+.cg-count{white-space:nowrap;flex:none}
+@media (max-width:340px){ .cg-name{font-size:19px;white-space:nowrap} }
+.filterbar-inner{flex-wrap:wrap}
+.active-filter{max-width:100%}
+#active-filter-text{white-space:nowrap}
