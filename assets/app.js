@@ -65,19 +65,118 @@
     });
     catMenu.innerHTML = h;
   }
+  // Category menu presentation:
+  //  - touch / narrow / tablet (<=900px or coarse pointer): bottom sheet portalled to <body>
+  //  - desktop: dropdown popover portalled to <body>, fixed under the button, above Leaflet (z-index > 1000)
+  const sheetMQ = window.matchMedia("(max-width: 900px), (pointer: coarse)");
+  const catHome = catMenu.parentElement;
+  let menuOpen = false, sheetMode = false, lockedY = 0;
+  const sheetHead = document.createElement("div");
+  sheetHead.className = "cat-sheet-head";
+  sheetHead.innerHTML = '<div class="cat-sheet-grip" aria-hidden="true"></div>'
+    + '<div class="cat-sheet-title"><span class="cat-sheet-eyebrow">Browse by category</span><h2 id="cat-sheet-title">Categories</h2></div>'
+    + '<button type="button" class="cat-sheet-close" aria-label="Close categories"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
+  sheetHead.querySelector(".cat-sheet-close").addEventListener("click", () => { closeMenu(); catBtn.focus({ preventScroll: true }); });
+
+  function placePopover() {
+    const r = catBtn.getBoundingClientRect();
+    const w = catMenu.offsetWidth || 360;
+    const left = Math.max(12, Math.min(r.left, window.innerWidth - w - 12));
+    catMenu.style.left = left + "px";
+    catMenu.style.top = (r.bottom + 10) + "px";
+    catMenu.style.maxHeight = Math.max(220, window.innerHeight - r.bottom - 24) + "px";
+  }
+  function lockScroll() {
+    lockedY = window.scrollY;
+    document.documentElement.classList.add("cat-sheet-open");
+  }
+  function unlockScroll() {
+    if (!document.documentElement.classList.contains("cat-sheet-open")) return;
+    document.documentElement.classList.remove("cat-sheet-open");
+    window.scrollTo(0, lockedY);
+  }
   function openMenu() {
     buildMenu();
+    sheetMode = sheetMQ.matches;
+    menuOpen = true;
+    document.body.appendChild(scrim);
+    document.body.appendChild(catMenu);
+    scrim.classList.add("is-portal");
+    catMenu.classList.toggle("is-sheet", sheetMode);
+    catMenu.classList.toggle("is-popover", !sheetMode);
+    if (sheetMode) {
+      catMenu.insertBefore(sheetHead, catMenu.firstChild);
+      catMenu.setAttribute("role", "dialog");
+      catMenu.setAttribute("aria-modal", "true");
+      catMenu.setAttribute("aria-labelledby", "cat-sheet-title");
+      catMenu.style.left = catMenu.style.top = catMenu.style.maxHeight = "";
+      catMenu.style.transform = "";
+      lockScroll();
+    } else {
+      if (sheetHead.parentElement === catMenu) sheetHead.remove();
+      catMenu.removeAttribute("role"); catMenu.removeAttribute("aria-modal"); catMenu.removeAttribute("aria-labelledby");
+    }
     catMenu.hidden = false; scrim.hidden = false;
+    if (!sheetMode) placePopover();
     catBtn.setAttribute("aria-expanded", "true");
+    window.dispatchEvent(new CustomEvent("mr-catmenu", { detail: { open: true } }));
+    if (sheetMode) setTimeout(() => sheetHead.querySelector(".cat-sheet-close").focus({ preventScroll: true }), 60);
   }
   function closeMenu() {
+    if (!menuOpen && catMenu.hidden) return;
+    const wasSheet = sheetMode;
+    menuOpen = false;
     catMenu.hidden = true; scrim.hidden = true;
+    catMenu.classList.remove("is-sheet", "is-popover", "is-dragging");
+    scrim.classList.remove("is-portal");
+    catMenu.style.transform = "";
+    if (sheetHead.parentElement === catMenu) sheetHead.remove();
+    if (catMenu.parentElement !== catHome) catHome.appendChild(catMenu);
+    if (scrim.parentElement !== $("#main")) $("#main").appendChild(scrim);
+    if (wasSheet) unlockScroll();
     catBtn.setAttribute("aria-expanded", "false");
+    window.dispatchEvent(new CustomEvent("mr-catmenu", { detail: { open: false } }));
   }
   catBtn.addEventListener("click", () => (catMenu.hidden ? openMenu() : closeMenu()));
   scrim.addEventListener("click", closeMenu);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && menuOpen) { closeMenu(); catBtn.focus({ preventScroll: true }); }
+  });
+  window.addEventListener("resize", () => { if (menuOpen && !sheetMode) placePopover(); });
+  window.addEventListener("scroll", () => {
+    if (!menuOpen || sheetMode) return;
+    const r = catBtn.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > window.innerHeight) closeMenu(); else placePopover();
+  }, { passive: true });
+  let dragY = null, dragFrom = 0, dragDy = 0;
+  catMenu.addEventListener("touchstart", (e) => {
+    if (!sheetMode || !menuOpen || e.touches.length !== 1) return;
+    const onHead = !!e.target.closest(".cat-sheet-head");
+    if (!onHead && catMenu.scrollTop > 0) return;
+    dragY = e.touches[0].clientY; dragFrom = onHead ? 0 : 1; dragDy = 0;
+  }, { passive: true });
+  catMenu.addEventListener("touchmove", (e) => {
+    if (dragY === null) return;
+    const dy = e.touches[0].clientY - dragY;
+    if (dy <= 0) { if (dragFrom === 1) dragY = null; return; }
+    if (dragFrom === 1 && catMenu.scrollTop > 0) { dragY = null; return; }
+    dragDy = dy;
+    catMenu.classList.add("is-dragging");
+    catMenu.style.transform = "translateY(" + dy + "px)";
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+  const endDrag = () => {
+    if (dragY === null) return;
+    dragY = null;
+    catMenu.classList.remove("is-dragging");
+    if (dragDy > 90) { closeMenu(); }
+    else catMenu.style.transform = "";
+  };
+  catMenu.addEventListener("touchend", endDrag);
+  catMenu.addEventListener("touchcancel", endDrag);
+
   catMenu.addEventListener("click", (e) => {
+    if (e.target.closest(".cat-sheet-head")) return;
     const g = e.target.closest(".cat-group-btn");
     if (g) {
       const grp = g.parentElement;
@@ -951,12 +1050,22 @@
     // Auto prompt on first visit: after ~4s or first scroll, whichever comes first.
     if (!standalone && !installed && !dismissedRecently()) {
       let shown = false;
+      let deferredByCat = false;
+      window.addEventListener("mr-catmenu", (e) => {
+        if (e.detail.open) {
+          if (!sheet.hidden) { closeSheet(false); deferredByCat = true; }
+        } else if (deferredByCat) {
+          deferredByCat = false;
+          setTimeout(() => { if (document.getElementById("cat-menu").hidden && !dismissedRecently()) openSheet(false); }, 500);
+        }
+      });
       const auto = () => {
         if (shown) return;
         shown = true;
         clearTimeout(timer);
         window.removeEventListener("scroll", onScroll);
         if (document.querySelector(".lightbox")) return;
+        if (!document.getElementById("cat-menu").hidden) { deferredByCat = true; return; }
         openSheet(false);
       };
       const onScroll = () => { if (window.scrollY > 24) auto(); };
