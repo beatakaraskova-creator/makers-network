@@ -285,23 +285,27 @@
   // ---------- Routing ----------
   const views = { list: $("#view-list"), map: $("#view-map"), profile: profileEl };
   function setToggle(view) {
-    const isMap = view === "map";
-    $("#btn-list").classList.toggle("is-active", !isMap);
-    $("#btn-map").classList.toggle("is-active", isMap);
-    $("#btn-list").setAttribute("aria-selected", String(!isMap));
-    $("#btn-map").setAttribute("aria-selected", String(isMap));
+    // view: "list" | "map" | null (null = neither active, used on profiles opened directly)
+    $("#btn-list").classList.toggle("is-active", view === "list");
+    $("#btn-map").classList.toggle("is-active", view === "map");
+    $("#btn-list").setAttribute("aria-selected", String(view === "list"));
+    $("#btn-map").setAttribute("aria-selected", String(view === "map"));
   }
   function show(view) {
     Object.entries(views).forEach(([k, el]) => { el.hidden = k !== view; });
     $("#filterbar").hidden = view === "profile";
-    setToggle(view === "profile" ? state.view : view);
+    setToggle(view === "profile" ? profileFrom : view);
   }
   let lastRoute = null;
+  // The view ("list" or "map") a profile was opened from; null when opened directly.
+  let profileFrom = null;
   function route() {
     closeMenu();
     const h = location.hash || "#/";
     const m = h.match(/^#\/maker\/([\w-]+)/);
     if (m && bySlug(m[1])) {
+      if (lastRoute === "list" || lastRoute === "map") profileFrom = lastRoute;
+      else if (lastRoute !== "profile") profileFrom = null;
       show("profile");
       renderProfile(bySlug(m[1]));
       window.scrollTo(0, 0);
