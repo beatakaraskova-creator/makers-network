@@ -662,7 +662,9 @@
 
   function scrollToFeed() {
     const el = $("#feed-anchor");
-    const top = el.getBoundingClientRect().top + window.scrollY - ($("#topbar").offsetHeight + 8);
+    const fb = $("#filterbar");
+    const fbH = fb && fb.offsetParent !== null ? fb.offsetHeight : 0;
+    const top = el.getBoundingClientRect().top + window.scrollY - ($("#topbar").offsetHeight + fbH + 8);
     window.scrollTo({ top, behavior: reduceMotion ? "auto" : "smooth" });
   }
   const heroForm = $("#hero-search"), heroQ = $("#hero-q"), hsClear = $("#hs-clear");
@@ -723,7 +725,9 @@
 
   function scrollToFeedTop() {
     const el = $("#feed-anchor");
-    const top = el.getBoundingClientRect().top + window.scrollY - topbarEl.offsetHeight - 8;
+    const fb = $("#filterbar");
+    const fbH = fb && fb.offsetParent !== null ? fb.offsetHeight : 0;
+    const top = el.getBoundingClientRect().top + window.scrollY - topbarEl.offsetHeight - fbH - 8;
     window.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? "auto" : "smooth" });
   }
   let pendingFeedScroll = false;
