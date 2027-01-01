@@ -886,3 +886,8 @@ body.review-open{overflow:hidden}
   .review-form-actions{margin-top:14px}
   .review-close{margin-right:4px}
 }
+
+/* ---------- Example review labels (v13) ---------- */
+.reviews-example-note{margin:0 0 16px;padding:0 0 0 12px;border-left:2px solid var(--gold);font-family:var(--serif);font-style:italic;font-size:18px;line-height:1.35;color:var(--green)}
+.review-rating-group{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;min-width:0}
+.review-example-tag{display:inline-flex;align-items:center;padding:3px 9px;border:1px solid rgba(var(--shade),.28);border-radius:999px;background:var(--cream-2);color:var(--green);font:600 11.5px/1.4 var(--sans);letter-spacing:.03em;white-space:nowrap}

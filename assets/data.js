@@ -1,6 +1,7 @@
 // The Makers' Register — maker data. Fictional members for the prototype; swap for real members later.
 // Optional instagram (full Instagram URL or handle) and website (full https URL); leave empty to hide.
-// reviews contains approved reviews only: { name, town, rating (1–5), text, date (YYYY-MM-DD) }.
+// reviews contains approved reviews: { name, town, rating (1–5), text, date (YYYY-MM-DD) }.
+// example: true labels a sample review and excludes it from counts and averages. Omit it for genuine approved reviews.
 // The seeded reviews and demo links below are fictional examples; remove them when adding real makers.
 window.CATEGORIES = [
   { name: "Food and Drink", subs: ["Meat and Butchery","Dairy and Cheese","Vegetables and Fruit","Honey and Preserves","Flowers and Plants","Eggs and Poultry"] },
@@ -37,8 +38,8 @@ window.MAKERS = [
   "instagram": "https://www.instagram.com/",
   "website": "https://example.com",
   "reviews": [
-   {"name": "Claire M.", "town": "Totnes", "rating": 5, "text": "Had a belt cut to fit and it's become the one I wear every day. The leather is lovely and the stitching is beautiful.", "date": "2026-12-12"},
-   {"name": "David H.", "town": "Ashburton", "rating": 5, "text": "They repaired my father's old wallet rather than suggesting I buy a new one. Couldn't be happier.", "date": "2026-11-03"}
+   {"name": "Claire M.", "town": "Totnes", "rating": 5, "text": "Had a belt cut to fit and it's become the one I wear every day. The leather is lovely and the stitching is beautiful.", "date": "2026-12-12", "example": true},
+   {"name": "David H.", "town": "Ashburton", "rating": 5, "text": "They repaired my father's old wallet rather than suggesting I buy a new one. Couldn't be happier.", "date": "2026-11-03", "example": true}
   ]
  },
  {
@@ -70,7 +71,7 @@ window.MAKERS = [
   "instagram": "",
   "website": "https://example.com",
   "reviews": [
-   {"name": "Helen R.", "town": "Woodstock", "rating": 5, "text": "The farm shop is always friendly and they take time to explain where everything comes from.", "date": "2026-12-08"}
+   {"name": "Helen R.", "town": "Woodstock", "rating": 5, "text": "The farm shop is always friendly and they take time to explain where everything comes from.", "date": "2026-12-08", "example": true}
   ]
  },
  {
@@ -162,9 +163,9 @@ window.MAKERS = [
   "instagram": "https://www.instagram.com/",
   "website": "",
   "reviews": [
-   {"name": "Sophie L.", "town": "York", "rating": 5, "text": "Wonderful dark heather honey. I bought three jars for Christmas presents and had to go back for one of my own.", "date": "2026-12-20"},
-   {"name": "James P.", "town": "Helmsley", "rating": 5, "text": "Lovely to visit, and Elsie was so generous with her time telling us about the bees.", "date": "2026-10-17"},
-   {"name": "Anna K.", "town": "Pickering", "rating": 4, "text": "Beautiful honey with a rich flavour. It sold quickly, so go early if you want the cut comb.", "date": "2026-09-05"}
+   {"name": "Sophie L.", "town": "York", "rating": 5, "text": "Wonderful dark heather honey. I bought three jars for Christmas presents and had to go back for one of my own.", "date": "2026-12-20", "example": true},
+   {"name": "James P.", "town": "Helmsley", "rating": 5, "text": "Lovely to visit, and Elsie was so generous with her time telling us about the bees.", "date": "2026-10-17", "example": true},
+   {"name": "Anna K.", "town": "Pickering", "rating": 4, "text": "Beautiful honey with a rich flavour. It sold quickly, so go early if you want the cut comb.", "date": "2026-09-05", "example": true}
   ]
  },
  {
@@ -226,8 +227,8 @@ window.MAKERS = [
   "instagram": "",
   "website": "",
   "reviews": [
-   {"name": "Michael T.", "town": "Shrewsbury", "rating": 5, "text": "Our new garden gate is a real piece of craftsmanship. They measured carefully and installed it right on time.", "date": "2026-11-22"},
-   {"name": "Emma B.", "town": "Bridgnorth", "rating": 5, "text": "Very helpful advice and a clear estimate before any work began.", "date": "2026-10-09"}
+   {"name": "Michael T.", "town": "Shrewsbury", "rating": 5, "text": "Our new garden gate is a real piece of craftsmanship. They measured carefully and installed it right on time.", "date": "2026-11-22", "example": true},
+   {"name": "Emma B.", "town": "Bridgnorth", "rating": 5, "text": "Very helpful advice and a clear estimate before any work began.", "date": "2026-10-09", "example": true}
   ]
  },
  {
@@ -259,8 +260,8 @@ window.MAKERS = [
   "instagram": "",
   "website": "",
   "reviews": [
-   {"name": "Lucy F.", "town": "Ripon", "rating": 5, "text": "Every mug is slightly different and feels wonderful in the hand. We use ours every morning.", "date": "2026-12-15"},
-   {"name": "Tom W.", "town": "Harrogate", "rating": 5, "text": "Bought a jug as a housewarming gift and the maker wrapped it so thoughtfully.", "date": "2026-11-28"}
+   {"name": "Lucy F.", "town": "Ripon", "rating": 5, "text": "Every mug is slightly different and feels wonderful in the hand. We use ours every morning.", "date": "2026-12-15", "example": true},
+   {"name": "Tom W.", "town": "Harrogate", "rating": 5, "text": "Bought a jug as a housewarming gift and the maker wrapped it so thoughtfully.", "date": "2026-11-28", "example": true}
   ]
  },
  {
@@ -292,7 +293,7 @@ window.MAKERS = [
   "instagram": "",
   "website": "",
   "reviews": [
-   {"name": "Margaret S.", "town": "Settle", "rating": 4, "text": "Excellent cheese with a lovely depth of flavour. A perfect stop on a day out in the Dales.", "date": "2026-11-14"}
+   {"name": "Margaret S.", "town": "Settle", "rating": 4, "text": "Excellent cheese with a lovely depth of flavour. A perfect stop on a day out in the Dales.", "date": "2026-11-14", "example": true}
   ]
  },
  {
@@ -474,9 +475,9 @@ window.MAKERS = [
   "instagram": "",
   "website": "",
   "reviews": [
-   {"name": "Joan E.", "town": "Richmond", "rating": 5, "text": "The yarn is soft and the natural colours are even more beautiful in person. My granddaughter loved her jumper.", "date": "2026-12-02"},
-   {"name": "Ruth A.", "town": "Leyburn", "rating": 5, "text": "Kind, knowledgeable and happy to help me choose the right wool for my first project.", "date": "2026-10-23"},
-   {"name": "Fiona D.", "town": "Darlington", "rating": 5, "text": "Beautifully packed and exactly as described. I'll be ordering again.", "date": "2026-09-18"}
+   {"name": "Joan E.", "town": "Richmond", "rating": 5, "text": "The yarn is soft and the natural colours are even more beautiful in person. My granddaughter loved her jumper.", "date": "2026-12-02", "example": true},
+   {"name": "Ruth A.", "town": "Leyburn", "rating": 5, "text": "Kind, knowledgeable and happy to help me choose the right wool for my first project.", "date": "2026-10-23", "example": true},
+   {"name": "Fiona D.", "town": "Darlington", "rating": 5, "text": "Beautifully packed and exactly as described. I'll be ordering again.", "date": "2026-09-18", "example": true}
   ]
  },
  {
@@ -538,8 +539,8 @@ window.MAKERS = [
   "instagram": "",
   "website": "",
   "reviews": [
-   {"name": "Peter G.", "town": "Falmouth", "rating": 5, "text": "Our sash windows run smoothly again and the room is so much warmer. He left everything spotless too.", "date": "2026-12-05"},
-   {"name": "Sarah N.", "town": "Truro", "rating": 5, "text": "Arrived when he said he would and explained each repair in plain language.", "date": "2026-11-11"}
+   {"name": "Peter G.", "town": "Falmouth", "rating": 5, "text": "Our sash windows run smoothly again and the room is so much warmer. He left everything spotless too.", "date": "2026-12-05", "example": true},
+   {"name": "Sarah N.", "town": "Truro", "rating": 5, "text": "Arrived when he said he would and explained each repair in plain language.", "date": "2026-11-11", "example": true}
   ]
  },
  {
@@ -601,8 +602,8 @@ window.MAKERS = [
   "instagram": "",
   "website": "",
   "reviews": [
-   {"name": "Kate C.", "town": "Matlock", "rating": 5, "text": "My rescue dog is nervous, but they were incredibly patient and gentle. He came home looking lovely and relaxed.", "date": "2026-12-18"},
-   {"name": "Oliver J.", "town": "Bakewell", "rating": 4, "text": "A tidy groom and a friendly welcome every time. Booking a little ahead is a good idea.", "date": "2026-10-30"}
+   {"name": "Kate C.", "town": "Matlock", "rating": 5, "text": "My rescue dog is nervous, but they were incredibly patient and gentle. He came home looking lovely and relaxed.", "date": "2026-12-18", "example": true},
+   {"name": "Oliver J.", "town": "Bakewell", "rating": 4, "text": "A tidy groom and a friendly welcome every time. Booking a little ahead is a good idea.", "date": "2026-10-30", "example": true}
   ]
  },
  {
@@ -634,7 +635,7 @@ window.MAKERS = [
   "instagram": "",
   "website": "",
   "reviews": [
-   {"name": "Grace V.", "town": "Kendal", "rating": 5, "text": "The damson cheese is delicious with a ploughman's lunch. I never leave without a jar.", "date": "2026-12-10"}
+   {"name": "Grace V.", "town": "Kendal", "rating": 5, "text": "The damson cheese is delicious with a ploughman's lunch. I never leave without a jar.", "date": "2026-12-10", "example": true}
   ]
  }
 ];

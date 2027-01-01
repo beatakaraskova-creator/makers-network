@@ -443,9 +443,9 @@
 
   const STAR_PATH = "m12 3 2.75 5.58 6.15.9-4.45 4.33 1.05 6.13L12 17.04l-5.5 2.9 1.05-6.13L3.1 9.48l6.15-.9L12 3z";
   const starSVG = () => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + STAR_PATH + '"/></svg>';
-  function starsHTML(rating) {
+  function starsHTML(rating, example = false) {
     const n = Math.max(1, Math.min(5, Math.round(Number(rating) || 1)));
-    return '<span class="review-stars" role="img" aria-label="' + n + ' out of 5 stars">' +
+    return '<span class="review-stars" role="img" aria-label="' + (example ? "Example rating: " : "") + n + ' out of 5 stars">' +
       [1, 2, 3, 4, 5].map((i) => '<span class="' + (i <= n ? "is-filled" : "") + '">' + starSVG() + "</span>").join("") + "</span>";
   }
   function reviewDate(value) {
@@ -456,16 +456,25 @@
   }
   function reviewsHTML(m) {
     const reviews = Array.isArray(m.reviews) ? m.reviews.filter(Boolean) : [];
-    const avg = reviews.length ? reviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / reviews.length : 0;
+    const genuine = reviews.filter((r) => r.example !== true);
+    const hasExamples = genuine.length !== reviews.length;
+    const avg = genuine.length ? genuine.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / genuine.length : 0;
+    const countLabel = (hasExamples ? " customer review" : " review") + (genuine.length === 1 ? "" : "s");
     return '<section class="reviews" id="reviews" aria-labelledby="reviews-title">' +
       '<h2 class="section-label" id="reviews-title">Reviews</h2>' +
+      (hasExamples ? '<p class="reviews-example-note" id="reviews-example-note">Example reviews, shown to illustrate how reviews will appear.</p>' : "") +
       (reviews.length
-        ? '<p class="reviews-summary">' + starsHTML(avg) + '<span><strong>' + avg.toFixed(1) + '</strong> · ' + reviews.length + (reviews.length === 1 ? " review" : " reviews") + "</span></p>" +
-          '<ul class="review-list">' + reviews.map((r) =>
-            '<li class="review-card"><div class="review-top">' + starsHTML(r.rating) + '<span class="review-date">' + reviewDate(r.date) + "</span></div>" +
-            '<blockquote>' + esc(r.text || "") + "</blockquote>" +
-            '<p class="review-author"><strong>' + esc(r.name || "") + "</strong>" + (r.town ? "<span>" + esc(r.town) + "</span>" : "") + "</p></li>"
-          ).join("") + "</ul>"
+        ? (genuine.length ? '<p class="reviews-summary">' + starsHTML(avg) + '<span><strong>' + avg.toFixed(1) + '</strong> · ' + genuine.length + countLabel + "</span></p>" : "") +
+          '<ul class="review-list">' + reviews.map((r) => {
+            const example = r.example === true;
+            return '<li class="review-card' + (example ? " is-example" : "") + '"><div class="review-top">' +
+              (example
+                ? '<div class="review-rating-group">' + starsHTML(r.rating, true) + '<span class="review-example-tag">Example review</span></div>'
+                : starsHTML(r.rating)) +
+              '<span class="review-date">' + reviewDate(r.date) + "</span></div>" +
+              '<blockquote>' + esc(r.text || "") + "</blockquote>" +
+              '<p class="review-author"><strong>' + esc(r.name || "") + "</strong>" + (r.town ? "<span>" + esc(r.town) + "</span>" : "") + "</p></li>";
+          }).join("") + "</ul>"
         : '<div class="reviews-empty"><p class="reviews-empty-title">No reviews yet</p><p>Have you visited or bought from ' + esc(m.name) + "? We'd love to hear how it went.</p></div>") +
       '<div class="reviews-invite"><button type="button" class="btn reviews-open" id="leave-review" aria-haspopup="dialog">' +
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4L16.5 3.5z"/></svg>Leave a review</button>' +
