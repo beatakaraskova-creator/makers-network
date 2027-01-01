@@ -1,5 +1,7 @@
 (() => {
   "use strict";
+  // Receiving email for moderated reviews (FormSubmit). Leave empty until known.
+  const REVIEW_EMAIL = "";
   const MAKERS = window.MAKERS, CATS = window.CATEGORIES;
   const CENTRAL = { lat: 52.56, lng: -1.46, label: "central England" };
   const $ = (s, r = document) => r.querySelector(s);
@@ -402,10 +404,267 @@
     refreshMap(true);
   }));
 
+  // ---------- Maker links and moderated reviews ----------
+  const REVIEW_NOTE = "Every review is read by our team before it appears, so it's fair to the maker.";
+  const reviewEmail = () => REVIEW_EMAIL.trim();
+
+  function safeWebUrl(value) {
+    if (typeof value !== "string" || !value.trim()) return "";
+    try {
+      const u = new URL(value.trim());
+      return u.protocol === "https:" || u.protocol === "http:" ? u.href : "";
+    } catch (e) { return ""; }
+  }
+  function instagramUrl(value) {
+    if (typeof value !== "string" || !value.trim()) return "";
+    const s = value.trim();
+    const full = safeWebUrl(s);
+    if (full) {
+      const host = new URL(full).hostname.toLowerCase();
+      return host === "instagram.com" || host === "www.instagram.com" ? full : "";
+    }
+    const handle = s.replace(/^@/, "");
+    return /^[A-Za-z0-9._]{1,30}$/.test(handle) && !/^\.+$/.test(handle)
+      ? "https://www.instagram.com/" + encodeURIComponent(handle) + "/" : "";
+  }
+  function makerLinksHTML(m) {
+    const links = [
+      { kind: "instagram", label: "Instagram", href: instagramUrl(m.instagram),
+        icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".7" fill="currentColor"/></svg>' },
+      { kind: "website", label: "Visit website", href: safeWebUrl(m.website),
+        icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>' }
+    ].filter((l) => l.href);
+    if (!links.length) return "";
+    return '<div class="maker-links" role="group" aria-label="Find ' + esc(m.name) + ' online">' + links.map((l) =>
+      '<a class="maker-link" data-link="' + l.kind + '" href="' + esc(l.href) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(m.name + " — " + l.label + " (opens in a new tab)") + '">' +
+      l.icon + '<span>' + l.label + '</span><svg class="maker-link-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>'
+    ).join("") + "</div>";
+  }
+
+  const STAR_PATH = "m12 3 2.75 5.58 6.15.9-4.45 4.33 1.05 6.13L12 17.04l-5.5 2.9 1.05-6.13L3.1 9.48l6.15-.9L12 3z";
+  const starSVG = () => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + STAR_PATH + '"/></svg>';
+  function starsHTML(rating) {
+    const n = Math.max(1, Math.min(5, Math.round(Number(rating) || 1)));
+    return '<span class="review-stars" role="img" aria-label="' + n + ' out of 5 stars">' +
+      [1, 2, 3, 4, 5].map((i) => '<span class="' + (i <= n ? "is-filled" : "") + '">' + starSVG() + "</span>").join("") + "</span>";
+  }
+  function reviewDate(value) {
+    const s = String(value || "");
+    const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(s) ? s + "T00:00:00Z" : s);
+    if (Number.isNaN(d.getTime())) return esc(s);
+    return '<time datetime="' + esc(s) + '">' + esc(d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })) + "</time>";
+  }
+  function reviewsHTML(m) {
+    const reviews = Array.isArray(m.reviews) ? m.reviews.filter(Boolean) : [];
+    const avg = reviews.length ? reviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / reviews.length : 0;
+    return '<section class="reviews" id="reviews" aria-labelledby="reviews-title">' +
+      '<h2 class="section-label" id="reviews-title">Reviews</h2>' +
+      (reviews.length
+        ? '<p class="reviews-summary">' + starsHTML(avg) + '<span><strong>' + avg.toFixed(1) + '</strong> · ' + reviews.length + (reviews.length === 1 ? " review" : " reviews") + "</span></p>" +
+          '<ul class="review-list">' + reviews.map((r) =>
+            '<li class="review-card"><div class="review-top">' + starsHTML(r.rating) + '<span class="review-date">' + reviewDate(r.date) + "</span></div>" +
+            '<blockquote>' + esc(r.text || "") + "</blockquote>" +
+            '<p class="review-author"><strong>' + esc(r.name || "") + "</strong>" + (r.town ? "<span>" + esc(r.town) + "</span>" : "") + "</p></li>"
+          ).join("") + "</ul>"
+        : '<div class="reviews-empty"><p class="reviews-empty-title">No reviews yet</p><p>Have you visited or bought from ' + esc(m.name) + "? We'd love to hear how it went.</p></div>") +
+      '<div class="reviews-invite"><button type="button" class="btn reviews-open" id="leave-review" aria-haspopup="dialog">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4L16.5 3.5z"/></svg>Leave a review</button>' +
+      '<p>' + esc(REVIEW_NOTE) + "</p></div></section>";
+  }
+
+  let reviewDialog = null;
+  function destroyReviewDialog() {
+    if (!reviewDialog) return;
+    const d = reviewDialog;
+    reviewDialog = null;
+    if (d.open) d.close();
+    d.remove();
+    document.body.classList.remove("review-open");
+  }
+
+  function initReviews(m) {
+    const opener = $("#leave-review");
+    if (!opener) return;
+    const closeIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    const close = () => {
+      const d = reviewDialog;
+      if (!d) return;
+      if (d.open) d.close();
+      document.body.classList.remove("review-open");
+      if (opener.isConnected) opener.focus({ preventScroll: true });
+    };
+
+    function build() {
+      const d = document.createElement("dialog");
+      d.className = "review-dialog";
+      d.id = "review-dialog";
+      d.setAttribute("aria-labelledby", "review-dialog-title");
+      const enabled = Boolean(reviewEmail());
+      d.innerHTML =
+        '<div class="review-dialog-head"><div><p class="review-dialog-eyebrow">' + esc(m.name) + '</p><h2 id="review-dialog-title" tabindex="-1">Leave a review</h2></div>' +
+        '<button type="button" class="review-close" aria-label="Close review form">' + closeIcon + "</button></div>" +
+        '<p class="review-moderation" id="review-moderation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 7.8 7.5 9.5 4.4-1.7 7.5-4.9 7.5-9.5V6L12 3z"/><path d="m8.8 12 2.2 2.2 4.3-4.4"/></svg><span>' + esc(REVIEW_NOTE) + "</span></p>" +
+        '<form class="review-form" id="review-form" novalidate aria-describedby="review-moderation">' +
+        '<fieldset class="review-fields" id="review-fields">' +
+        '<div class="review-grid">' +
+        '<div class="review-field"><label for="review-name">Your name</label><input id="review-name" name="name" type="text" autocomplete="name" maxlength="80" required></div>' +
+        '<div class="review-field"><label for="review-email">Email <span>(optional)</span></label><input id="review-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" aria-describedby="review-email-help"><p class="review-help" id="review-email-help">Only used if we need to contact you. Never published.</p></div>' +
+        "</div>" +
+        '<fieldset class="rating-field" id="review-rating"><legend>Your rating</legend><div class="rating-options">' +
+        [1, 2, 3, 4, 5].map((i) => '<label class="rating-option"><input type="radio" name="rating" value="' + i + '" required aria-label="' + i + (i === 1 ? " star" : " stars") + '"><span>' + starSVG() + "</span></label>").join("") +
+        '<span class="rating-text" id="rating-text" aria-hidden="true"></span></div></fieldset>' +
+        '<div class="review-field"><label for="review-text">Your review</label><textarea id="review-text" name="review" rows="4" minlength="10" maxlength="1500" required aria-describedby="review-count"></textarea><p class="review-help review-count" id="review-count">0 / 1,500</p></div>' +
+        '<div class="review-honeypot" aria-hidden="true"><label for="review-honey">Leave this field empty</label><input id="review-honey" name="_honey" type="text" tabindex="-1" autocomplete="off"></div>' +
+        '<label class="review-consent" for="review-consent"><input id="review-consent" name="consent" type="checkbox" required><span>I agree that, if approved, my name and review may be published on The Makers\' Register. I confirm this review is based on my own experience.</span></label>' +
+        "</fieldset>" +
+        '<p class="review-status" id="review-status" role="status" aria-live="polite" tabindex="-1" hidden></p>' +
+        '<div class="review-form-actions">' +
+        (enabled
+          ? '<button type="submit" class="btn review-submit" id="review-submit">Send review</button>'
+          : '<p class="review-soon" id="review-soon"><strong>Reviews open soon</strong><span>You can look at the form now, but reviews cannot be sent yet.</span></p>') +
+        '<button type="button" class="btn review-cancel" id="review-cancel">Close</button></div>' +
+        "</form>";
+      document.body.appendChild(d);
+
+      const form = $("#review-form", d);
+      const fields = $("#review-fields", d);
+      const status = $("#review-status", d);
+      const submit = $("#review-submit", d);
+      const name = $("#review-name", d), email = $("#review-email", d), text = $("#review-text", d), consent = $("#review-consent", d);
+      let sending = false, sent = false;
+
+      const setStatus = (message, kind) => {
+        status.textContent = message;
+        status.hidden = !message;
+        status.className = "review-status" + (kind ? " is-" + kind : "");
+        status.setAttribute("role", kind === "error" ? "alert" : "status");
+      };
+
+      d.querySelectorAll(".review-close, #review-cancel").forEach((b) => b.addEventListener("click", close));
+      d.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
+      let downOutside = false;
+      const outside = (e) => {
+        if (e.target !== d) return false;
+        const r = d.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      d.addEventListener("pointerdown", (e) => { downOutside = outside(e); });
+      d.addEventListener("click", (e) => { if (downOutside && outside(e)) close(); downOutside = false; });
+
+      const ratings = Array.from(d.querySelectorAll('input[name="rating"]'));
+      const words = ["", "Poor", "Fair", "Good", "Very good", "Excellent"];
+      ratings.forEach((r) => r.addEventListener("change", () => {
+        const n = Number(r.value);
+        ratings.forEach((x) => x.closest("label").classList.toggle("is-filled", Number(x.value) <= n));
+        $("#rating-text", d).textContent = words[n];
+      }));
+      text.addEventListener("input", () => { $("#review-count", d).textContent = text.value.length.toLocaleString("en-GB") + " / 1,500"; });
+      const clearInvalid = (e) => { if (e.target.removeAttribute) e.target.removeAttribute("aria-invalid"); };
+      form.addEventListener("input", clearInvalid);
+      form.addEventListener("change", clearInvalid);
+
+      const invalid = (el, message) => {
+        el.setAttribute("aria-invalid", "true");
+        setStatus(message, "error");
+        el.focus();
+      };
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (sending || sent) return;
+        const recipient = reviewEmail();
+        if (!recipient) { setStatus("Reviews open soon. Your review has not been sent.", "error"); return; }
+        form.querySelectorAll("[aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
+        const selected = d.querySelector('input[name="rating"]:checked');
+        if (!name.value.trim()) return invalid(name, "Please enter your name.");
+        if (email.value.trim() && !email.checkValidity()) return invalid(email, "Please enter a valid email address, or leave it empty.");
+        if (!selected) return invalid(ratings[0], "Please choose a star rating.");
+        if (text.value.trim().length < 10) return invalid(text, "Please write a review of at least 10 characters.");
+        if (!consent.checked) return invalid(consent, "Please tick the box to agree to your review being published if approved.");
+        if ($("#review-honey", d).value) {
+          setStatus("Your review could not be sent. Please close the form and try again.", "error");
+          status.focus();
+          return;
+        }
+
+        const payload = {
+          maker: m.name,
+          maker_profile: location.origin + location.pathname + "#/maker/" + m.slug,
+          name: name.value.trim(),
+          rating: Number(selected.value),
+          message: text.value.trim(),
+          consent: "Yes — the reviewer agreed to publication of their name and review if approved.",
+          _subject: "Review for moderation: " + m.name,
+          _template: "table",
+          _honey: ""
+        };
+        if (email.value.trim()) payload.email = email.value.trim();
+
+        sending = true;
+        fields.disabled = true;
+        submit.disabled = true;
+        submit.textContent = "Sending…";
+        setStatus("Sending your review…", "");
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 20000);
+        try {
+          const res = await fetch("https://formsubmit.co/ajax/" + encodeURIComponent(recipient).replace(/%40/g, "@"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify(payload),
+            signal: ctrl.signal
+          });
+          let data = null;
+          try { data = await res.json(); } catch (err) { data = null; }
+          const note = data && typeof data.message === "string" ? data.message : "";
+          const accepted = data && (data.success === true || data.success === "true") && !/activat/i.test(note);
+          if (!res.ok || !accepted) {
+            const err = new Error("Review not accepted");
+            err.rejected = true;
+            throw err;
+          }
+          sent = true;
+          fields.hidden = true;
+          submit.remove();
+          $("#review-cancel", d).textContent = "Done";
+          setStatus("Thank you. Your review has been sent to our team and will appear only if it is approved.", "success");
+        } catch (err) {
+          if (err && err.rejected) {
+            setStatus("Your review could not be sent. Please try again later. Your text is still here.", "error");
+          } else {
+            setStatus("We couldn't confirm that your review was sent. Please check your connection and try again. Your text is still here.", "error");
+          }
+        } finally {
+          clearTimeout(timer);
+          sending = false;
+          if (!sent) {
+            fields.disabled = false;
+            submit.disabled = false;
+            submit.textContent = "Send review";
+          }
+          if (d.open) {
+            status.focus({ preventScroll: true });
+            status.scrollIntoView({ block: "nearest" });
+          }
+        }
+      });
+      return d;
+    }
+
+    opener.addEventListener("click", () => {
+      if (!reviewDialog) reviewDialog = build();
+      closeThemePop(false);
+      if (!reviewDialog.open) reviewDialog.showModal();
+      document.body.classList.add("review-open");
+      $("#review-dialog-title", reviewDialog).focus({ preventScroll: true });
+    });
+  }
+
   // ---------- Profile ----------
   const profileEl = $("#view-profile");
   let currentProfile = null;
   function renderProfile(m) {
+    destroyReviewDialog();
     currentProfile = m;
     const n = m.photoCount || 4;
     const slide = (k, clone) => '<figure class="g-slide' + (clone ? " is-clone" : "") + '"' + (clone ? ' aria-hidden="true"' : "") + '><img src="' + img(m, k + 1) + '" srcset="' + srcset(m, k + 1) + '" sizes="(min-width:760px) 62vw, 92vw" alt="' + (clone ? "" : esc(m.name) + " — photograph " + (k + 1) + " of " + n) + '" ' + (k || clone ? 'loading="lazy"' : 'fetchpriority="high"') + ' decoding="async" draggable="false"></figure>';
@@ -444,8 +703,10 @@
             <a class="btn btn-gold" href="${directionsUrl(m)}" target="_blank" rel="noopener">${I.car}Drive there</a>
             <a class="btn btn-ghost" href="${directionsUrl(m)}" target="_blank" rel="noopener">${I.nav}Get directions</a>
           </div>
+          ${makerLinksHTML(m)}
           <p class="visit-coords">${m.lat.toFixed(4)}° N · ${Math.abs(m.lng).toFixed(4)}° ${m.lng < 0 ? "W" : "E"}</p>
         </div>
+        ${reviewsHTML(m)}
       </div>
       ${related.length ? `<div class="more"><h2 class="section-label">More from the Register</h2><div class="more-row">
         ${related.map((r) => `<a class="more-card" href="#/maker/${r.slug}"><div class="m-img"><img src="${img(r, 1, true)}" alt="${esc(r.name)}" loading="lazy"></div><div class="m-body"><span class="tag">${esc(r.sub)}</span><h3>${esc(r.name)}</h3><p>${esc(r.town)}, ${esc(r.county)}</p></div></a>`).join("")}
@@ -453,6 +714,7 @@
     </article>`;
     renderProfileDistance();
     initGallery(m, n);
+    initReviews(m);
     $("#back-btn").addEventListener("click", () => {
       if (history.state && history.state.fromApp) history.back();
       else location.hash = state.view === "map" ? "#/map" : "#/";
@@ -742,6 +1004,7 @@
   let profileFrom = null;
   function route() {
     closeMenu();
+    destroyReviewDialog();
     const h = location.hash || "#/";
     const m = h.match(/^#\/maker\/([\w-]+)/);
     if (m && bySlug(m[1])) {
@@ -1153,7 +1416,7 @@
         shown = true;
         clearTimeout(timer);
         window.removeEventListener("scroll", onScroll);
-        if (document.querySelector(".lightbox")) return;
+        if (document.querySelector(".lightbox") || document.querySelector(".review-dialog[open]")) return;
         if (!document.getElementById("cat-menu").hidden) { deferredByCat = true; return; }
         openSheet(false);
       };

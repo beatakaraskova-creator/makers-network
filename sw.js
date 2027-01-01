@@ -1,5 +1,5 @@
 /* The Makers' Register service worker */
-const VERSION = "mr-v11";
+const VERSION = "mr-v12";
 const SHELL = [
   "./",
   "./index.html",
